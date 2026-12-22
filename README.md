@@ -63,9 +63,11 @@ User-facing routes are registered by `PhoenixKitWeb.Integration` in the core lib
 
 ### Guest requests
 
-With customer support enabled, turn on **Requests without an account** in customer support settings. Guests file at `/support/request`. Opening the emailed link verifies the address and makes the ticket visible in the staff queue. The same link opens the public conversation at `/support/requests/:token`. Links expire after 30 days by default. Guests can request fresh links from the submission page.
+With customer support enabled, turn on **Allow requests without an account** in customer support settings. Guests file at `/support/request`. Opening the emailed link verifies the address and makes the ticket visible in the staff queue. The same link opens the public conversation at `/support/requests/:token`. Links expire after 30 days by default. Guests can request fresh links from the submission page.
 
 A guest link is a bearer credential carried in the URL path: anything that records request paths (access logs, Phoenix's own request log, an error tracker) holds working links until they expire. Keep those logs as private as the tickets, or shorten `:guest_link_max_age`.
+
+A request whose sender never opens the link stays out of the ticket lists and counts. Staff find these on the **Unconfirmed** view of the admin ticket list, where they can confirm one by hand (it then becomes a normal ticket) or delete it. Nothing is deleted automatically unless an admin turns on **Delete old unconfirmed requests automatically** in customer support settings and picks an age (30 days or more); a daily job (`PhoenixKitCustomerSupport.Workers.UnconfirmedCleanupWorker`, declared through `oban_crons/0` and written into the host's crontab by `mix phoenix_kit.update`) then permanently deletes unconfirmed requests older than that. Confirmed requests and account tickets are never touched.
 
 ## Settings
 
@@ -80,6 +82,8 @@ The following settings keys control this module's behaviour. They are managed vi
 | `customer_support_attachments_enabled` | `true` | Allows file attachments to be added to tickets and comments. |
 | `customer_support_allow_reopen` | `true` | Permits closed tickets to be reopened by users or agents. |
 | `customer_support_allow_anonymous_requests` | `false` | Allows guests to file requests and access them by email link. |
+| `customer_support_unconfirmed_cleanup_enabled` | `false` | Deletes unconfirmed guest requests daily once they are older than the period below. |
+| `customer_support_unconfirmed_cleanup_days` | `90` | Age in days (at least 30) after which the cleanup deletes an unconfirmed guest request. |
 
 ## Removing this module
 

@@ -145,7 +145,7 @@
             />
             <div>
               <span class="fieldset-legend font-medium">
-                {gettext("Allow Requests Without an Account")}
+                {gettext("Allow requests without an account")}
               </span>
               <p class="text-sm text-base-content/50">
                 {gettext(
@@ -159,6 +159,52 @@
               </p>
             </div>
           </label>
+        </div>
+
+        <div class="divider my-2"></div>
+
+        <%!-- Automatic cleanup of unconfirmed guest requests (off by default) --%>
+        <div class="fieldset" id="unconfirmed-cleanup">
+          <label class="label cursor-pointer justify-start gap-4">
+            <input
+              id="toggle-unconfirmed-cleanup"
+              type="checkbox"
+              class="toggle"
+              checked={@unconfirmed_cleanup_enabled}
+              phx-click="toggle_unconfirmed_cleanup"
+            />
+            <div>
+              <span class="fieldset-legend font-medium">
+                {gettext("Delete old unconfirmed requests automatically")}
+              </span>
+              <p class="text-sm text-base-content/50">
+                {gettext(
+                  "Once a day, permanently deletes requests without an account whose sender never confirmed their email, once they are older than the period below. Confirmed requests and tickets from accounts are never deleted. Off by default; until then, unconfirmed requests stay in the Unconfirmed view of the ticket list."
+                )}
+              </p>
+            </div>
+          </label>
+          <form
+            :if={@unconfirmed_cleanup_enabled}
+            id="unconfirmed-cleanup-days-form"
+            phx-change="update_cleanup_days"
+            class="mt-2 ml-14"
+          >
+            <label class="label" for="unconfirmed-cleanup-days">
+              <span class="text-sm">{gettext("Delete unconfirmed requests older than")}</span>
+            </label>
+            <label class="select select-sm w-full max-w-xs">
+              <select id="unconfirmed-cleanup-days" name="cleanup_days">
+                <option
+                  :for={days <- PhoenixKitCustomerSupport.UnconfirmedRequests.day_choices()}
+                  value={days}
+                  selected={@unconfirmed_cleanup_days == days}
+                >
+                  {ngettext("%{count} day", "%{count} days", days)}
+                </option>
+              </select>
+            </label>
+          </form>
         </div>
       </div>
     </div>

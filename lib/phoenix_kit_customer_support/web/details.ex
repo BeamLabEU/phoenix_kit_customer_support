@@ -13,6 +13,8 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
 
   use PhoenixKitWeb, :live_view
 
+  import PhoenixKitCustomerSupport.Web.ModuleGettext
+
   require Logger
 
   alias PhoenixKit.Settings

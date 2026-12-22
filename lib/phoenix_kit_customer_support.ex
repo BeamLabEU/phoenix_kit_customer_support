@@ -228,6 +228,14 @@ defmodule PhoenixKitCustomerSupport do
   @impl PhoenixKit.Module
   def css_sources, do: [:phoenix_kit_customer_support]
 
+  # The daily cleanup of unconfirmed guest requests. Declared so `mix
+  # phoenix_kit.install` / `update` write it into the host's crontab; it runs
+  # in core's `default` queue and deletes nothing unless an admin turns the
+  # cleanup on (`PhoenixKitCustomerSupport.UnconfirmedRequests`).
+  @impl PhoenixKit.Module
+  def oban_crons,
+    do: [{"30 3 * * *", PhoenixKitCustomerSupport.Workers.UnconfirmedCleanupWorker}]
+
   @impl PhoenixKit.Module
   def permission_metadata do
     %{

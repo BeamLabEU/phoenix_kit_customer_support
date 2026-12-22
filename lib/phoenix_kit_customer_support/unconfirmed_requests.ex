@@ -1,0 +1,259 @@
+defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
+  @moduledoc """
+  Guest requests whose requester never opened the emailed link: what staff
+  see of them, and the optional cleanup.
+
+  An unconfirmed request is a ticket with no `user_uuid`, a `guest_email`,
+  and no `guest_verified_at` — exactly the rows
+  `PhoenixKitCustomerSupport.exclude_unverified_guests/1` keeps out of the
+  normal ticket lists and counts. They stay out of those lists; staff see
+  them on their own "Unconfirmed" view of the admin tickets page, where they
+  can confirm one by hand (`confirm/2`, it becomes a normal ticket) or
+  delete it (`delete/2`).
+
+  ## Automatic cleanup (off by default)
+
+  `customer_support_unconfirmed_cleanup_enabled` (default `false`) turns on
+  a daily run of `PhoenixKitCustomerSupport.Workers.UnconfirmedCleanupWorker`,
+  which deletes unconfirmed requests older than
+  `customer_support_unconfirmed_cleanup_days` (default 90, never fewer
+  than 30). Confirmed and account tickets are never touched. Many sites
+  are checked rarely, so nothing is deleted unless an admin switches it on.
+
+  Deletes are permanent (the comments, status history and attachment rows
+  of the ticket go with it through `ON DELETE CASCADE`): the point of
+  removing an unconfirmed request is that a stranger's name and email stop
+  being stored.
+  """
+
+  import Ecto.Query, warn: false
+
+  require Logger
+
+  alias PhoenixKit.Settings
+  alias PhoenixKitCustomerSupport.Events
+  alias PhoenixKitCustomerSupport.Ticket
+
+  @cleanup_enabled_key "customer_support_unconfirmed_cleanup_enabled"
+  @cleanup_days_key "customer_support_unconfirmed_cleanup_days"
+  @default_days 90
+  @min_days 30
+  @day_choices [30, 60, 90, 180, 365]
+
+  @doc "Settings key that turns the automatic cleanup on (default off)."
+  def cleanup_enabled_key, do: @cleanup_enabled_key
+
+  @doc "Settings key holding the cleanup age in days."
+  def cleanup_days_key, do: @cleanup_days_key
+
+  @doc "The day counts the settings page offers."
+  def day_choices, do: @day_choices
+
+  @doc "The fewest days the cleanup ever uses."
+  def min_days, do: @min_days
+
+  @doc "Whether the automatic cleanup is switched on (default `false`)."
+  @spec cleanup_enabled?() :: boolean()
+  def cleanup_enabled? do
+    Settings.get_boolean_setting(@cleanup_enabled_key, false)
+  end
+
+  @doc """
+  The cleanup age in days: the stored setting, #{@default_days} when unset or
+  unreadable, and never fewer than #{@min_days}.
+  """
+  @spec cleanup_days() :: pos_integer()
+  def cleanup_days do
+    @cleanup_days_key
+    |> Settings.get_setting(Integer.to_string(@default_days))
+    |> to_string()
+    |> Integer.parse()
+    |> case do
+      {days, ""} -> max(days, @min_days)
+      _ -> @default_days
+    end
+  end
+
+  # ── Listing ───────────────────────────────────────────────────────────
+
+  @doc "Query for the unconfirmed guest requests (the complement of `exclude_unverified_guests/1`)."
+  @spec query() :: Ecto.Query.t()
+  def query do
+    from(t in Ticket,
+      where: is_nil(t.user_uuid) and not is_nil(t.guest_email) and is_nil(t.guest_verified_at)
+    )
+  end
+
+  @doc "How many unconfirmed guest requests there are."
+  @spec count(keyword()) :: non_neg_integer()
+  def count(opts \\ []) do
+    query()
+    |> maybe_search(Keyword.get(opts, :search))
+    |> repo().aggregate(:count)
+  end
+
+  @doc """
+  Unconfirmed guest requests, newest first. Options: `:page` (default 1),
+  `:per_page` (default 20), `:search` (title, description, guest name and
+  email).
+  """
+  @spec list(keyword()) :: [Ticket.t()]
+  def list(opts \\ []) do
+    page = max(Keyword.get(opts, :page, 1), 1)
+    per_page = Keyword.get(opts, :per_page, 20)
+
+    query()
+    |> maybe_search(Keyword.get(opts, :search))
+    |> order_by([t], desc: t.inserted_at)
+    |> limit(^per_page)
+    |> offset(^((page - 1) * per_page))
+    |> repo().all()
+    |> repo().preload([:user, :assigned_to])
+  end
+
+  defp maybe_search(query, search) when search in [nil, ""], do: query
+
+  defp maybe_search(query, search) do
+    pattern = "%#{search}%"
+
+    where(
+      query,
+      [t],
+      ilike(t.title, ^pattern) or ilike(t.description, ^pattern) or
+        ilike(t.guest_email, ^pattern) or ilike(t.guest_name, ^pattern)
+    )
+  end
+
+  # ── Staff actions ─────────────────────────────────────────────────────
+
+  @doc """
+  Confirms an unconfirmed guest request by hand: stamps `guest_verified_at`,
+  so it joins the normal ticket lists like a request whose link was opened,
+  and announces it to staff. Logged with the actor (`opts` from
+  `PhoenixKitWeb.Actor.opts/1`).
+
+  `{:error, :not_unconfirmed}` when the ticket is gone, already confirmed,
+  or no longer a guest's.
+  """
+  @spec confirm(Ticket.t() | String.t(), keyword()) ::
+          {:ok, Ticket.t()} | {:error, :not_unconfirmed}
+  def confirm(ticket_or_uuid, opts \\ []) do
+    repo().transaction(fn ->
+      case lock_unconfirmed(ticket_or_uuid) do
+        nil ->
+          repo().rollback(:not_unconfirmed)
+
+        ticket ->
+          now = DateTime.utc_now() |> DateTime.truncate(:second)
+          ticket |> Ecto.Changeset.change(guest_verified_at: now) |> repo().update!()
+      end
+    end)
+    |> case do
+      {:ok, ticket} ->
+        ticket = repo().preload(ticket, [:user, :assigned_to])
+        log(ticket, "customer_support.guest_request_confirmed", opts)
+        Events.broadcast_ticket_created(ticket)
+        {:ok, ticket}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  @doc """
+  Permanently deletes an unconfirmed guest request (with its comments,
+  history and attachment rows). Logged with the actor; the log entry holds
+  no name or email. `{:error, :not_unconfirmed}` when the ticket is gone,
+  confirmed meanwhile, or no longer a guest's — a confirmed ticket is never
+  deleted here.
+  """
+  @spec delete(Ticket.t() | String.t(), keyword()) ::
+          {:ok, Ticket.t()} | {:error, :not_unconfirmed}
+  def delete(ticket_or_uuid, opts \\ []) do
+    repo().transaction(fn ->
+      case lock_unconfirmed(ticket_or_uuid) do
+        nil -> repo().rollback(:not_unconfirmed)
+        ticket -> repo().delete!(ticket)
+      end
+    end)
+    |> case do
+      {:ok, ticket} ->
+        log(ticket, "customer_support.guest_request_deleted", opts)
+        {:ok, ticket}
+
+      {:error, reason} ->
+        {:error, reason}
+    end
+  end
+
+  # ── Cleanup ───────────────────────────────────────────────────────────
+
+  @doc """
+  The daily cleanup: does nothing (`{:ok, 0}`) unless the module and the
+  cleanup setting are on; otherwise deletes unconfirmed requests older than
+  `cleanup_days/0`.
+  """
+  @spec run_cleanup() :: {:ok, non_neg_integer()}
+  def run_cleanup do
+    if PhoenixKitCustomerSupport.enabled?() and cleanup_enabled?() do
+      purge_older_than(cleanup_days())
+    else
+      {:ok, 0}
+    end
+  end
+
+  @doc """
+  Deletes unconfirmed guest requests created more than `days` days ago
+  (`days` is raised to #{@min_days} if lower). Confirmed and account tickets
+  are never matched. Returns `{:ok, count}`; a non-zero run is logged.
+  """
+  @spec purge_older_than(integer()) :: {:ok, non_neg_integer()}
+  def purge_older_than(days) when is_integer(days) do
+    days = max(days, @min_days)
+    cutoff = DateTime.utc_now() |> DateTime.add(-days * 86_400, :second)
+
+    # Postgres re-checks the WHERE on a row a concurrent transaction changed,
+    # so a request confirmed while this runs is not deleted.
+    {count, _} =
+      query()
+      |> where([t], t.inserted_at < ^cutoff)
+      |> repo().delete_all()
+
+    if count > 0 do
+      Logger.info("[CustomerSupport] deleted #{count} unconfirmed guest request(s)")
+
+      PhoenixKit.Activity.log("customer_support", "customer_support.guest_requests_purged",
+        mode: "auto",
+        resource_type: "ticket",
+        metadata: %{"count" => count, "older_than_days" => days}
+      )
+    end
+
+    {:ok, count}
+  end
+
+  # ── internals ─────────────────────────────────────────────────────────
+
+  defp lock_unconfirmed(%Ticket{uuid: uuid}), do: lock_unconfirmed(uuid)
+
+  defp lock_unconfirmed(uuid) when is_binary(uuid) do
+    case Ecto.UUID.cast(uuid) do
+      {:ok, uuid} ->
+        query() |> where([t], t.uuid == ^uuid) |> lock("FOR UPDATE") |> repo().one()
+
+      :error ->
+        nil
+    end
+  end
+
+  defp log(%Ticket{} = ticket, action, opts) do
+    PhoenixKit.Activity.log(
+      "customer_support",
+      action,
+      Keyword.take(opts, [:actor_uuid, :acting_user_uuid, :impersonated_by_uuid]) ++
+        [resource_type: "ticket", resource_uuid: ticket.uuid]
+    )
+  end
+
+  defp repo, do: PhoenixKit.RepoHelper.repo()
+end

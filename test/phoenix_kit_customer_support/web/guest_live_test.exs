@@ -32,6 +32,20 @@ defmodule PhoenixKitCustomerSupport.Web.GuestLiveTest do
     refute has_element?(view, "#guest-request-form")
   end
 
+  test "a signed-in visitor is pointed to their own ticket page", %{conn: conn} do
+    enable()
+    {:ok, view, _html} = live(conn, "/support/request")
+    refute has_element?(view, "#guest-request-signed-in")
+
+    conn = Plug.Test.init_test_session(conn, %{"test_user_uuid" => Ecto.UUID.generate()})
+    {:ok, view, _html} = live(conn, "/support/request")
+
+    assert has_element?(
+             view,
+             "#guest-request-signed-in a[href='#{PhoenixKitCustomerSupport.Paths.user_new_ticket_path()}']"
+           )
+  end
+
   test "a guest files a request through the form", %{conn: conn} do
     enable()
     {:ok, view, _html} = live(conn, "/support/request")

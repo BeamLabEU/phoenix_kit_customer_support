@@ -8,7 +8,9 @@ defmodule PhoenixKitCustomerSupport.Web.GuestNew do
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitCustomerSupport.Gettext
 
+  alias PhoenixKit.Users.Auth.Scope
   alias PhoenixKitCustomerSupport.GuestRequests
+  alias PhoenixKitCustomerSupport.Paths
   alias PhoenixKitCustomerSupport.Web.GuestLocale
 
   @impl true
@@ -22,6 +24,7 @@ defmodule PhoenixKitCustomerSupport.Web.GuestNew do
        locale: locale,
        peer_ip: GuestLocale.peer_ip(socket),
        enabled: GuestRequests.enabled?(),
+       signed_in: signed_in?(socket),
        submitted: false,
        resent: false,
        error: nil,
@@ -65,6 +68,13 @@ defmodule PhoenixKitCustomerSupport.Web.GuestNew do
     end
   end
 
+  # A request filed here is a guest's, never linked to the account, so it
+  # would not show in a signed-in visitor's My Tickets: point them there.
+  defp signed_in?(socket) do
+    Scope.authenticated?(socket.assigns[:phoenix_kit_current_scope]) and
+      PhoenixKitCustomerSupport.enabled?()
+  end
+
   defp assign_form(socket, changeset), do: assign(socket, :form, to_form(changeset, as: :request))
 
   @doc false
@@ -89,6 +99,17 @@ defmodule PhoenixKitCustomerSupport.Web.GuestNew do
     >
       <div class="max-w-xl mx-auto px-4 py-10 space-y-6">
         <h1 class="text-2xl font-semibold">{gettext("Contact support")}</h1>
+
+        <div :if={@signed_in} id="guest-request-signed-in" class="alert alert-info">
+          <div>
+            {gettext(
+              "You are signed in. A request sent from this form is not linked to your account and will not appear in My Tickets."
+            )}
+            <.link navigate={Paths.user_new_ticket_path()} class="link font-medium">
+              {gettext("Open a ticket from your account instead.")}
+            </.link>
+          </div>
+        </div>
 
         <div :if={not @enabled} id="guest-request-disabled" class="alert alert-warning">
           {gettext("Support requests without an account are not available.")}

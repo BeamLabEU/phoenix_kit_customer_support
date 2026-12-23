@@ -34,6 +34,7 @@ defmodule PhoenixKitCustomerSupport.Test.Router do
       layout: {PhoenixKitCustomerSupport.Test.Layouts, :app},
       on_mount: PhoenixKitCustomerSupport.Test.Scope do
       live("/admin/customer-support/tickets", List, :index, as: :admin_tickets)
+      live("/admin/customer-support/tickets/:id", Details, :show, as: :admin_ticket)
       live("/admin/settings/customer-support", Settings, :index, as: :admin_settings)
     end
   end

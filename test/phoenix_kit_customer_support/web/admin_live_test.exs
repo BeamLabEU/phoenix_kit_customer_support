@@ -102,6 +102,19 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       {:ok, _} = Settings.update_setting("customer_support_per_page", "20")
     end
 
+    test "an open details page follows a confirmation made elsewhere", %{conn: conn} do
+      {:ok, _} = Settings.update_boolean_setting("customer_support_attachments_enabled", false)
+      ticket = guest_request()
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
+      assert has_element?(view, "#ticket-guest", "email not confirmed")
+
+      {:ok, _} = UnconfirmedRequests.confirm(ticket)
+
+      assert has_element?(view, "#ticket-guest", "email confirmed")
+      refute has_element?(view, "#ticket-guest", "email not confirmed")
+      {:ok, _} = Settings.update_boolean_setting("customer_support_attachments_enabled", true)
+    end
+
     test "deleting removes the request", %{conn: conn} do
       ticket = guest_request()
       {:ok, view, _html} = live(conn, "/admin/customer-support/tickets?view=unconfirmed")

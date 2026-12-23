@@ -236,8 +236,10 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
      |> load_attachments()}
   end
 
+  # Sent on this ticket's topic when a guest request is confirmed (by its
+  # guest's link or by staff from the Unconfirmed view) while it is open here.
   @impl true
-  def handle_info({:ticket_updated, ticket}, socket) do
+  def handle_info({event, ticket}, socket) when event in [:ticket_created, :ticket_updated] do
     # Only update if it's the same ticket
     if ticket.uuid == socket.assigns.ticket.uuid do
       {:noreply, assign(socket, :ticket, ticket)}

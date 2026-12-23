@@ -81,9 +81,15 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
     test "deleting the only row of the last page falls back to the page before",
          %{conn: conn} do
       {:ok, _} = Settings.update_setting("customer_support_per_page", "10")
-      tickets = for _ <- 1..11, do: guest_request()
+      [last | rest] = for _ <- 1..11, do: guest_request()
+
       # Newest first: the oldest one is alone on page 2.
-      last = hd(tickets)
+      yesterday =
+        DateTime.utc_now() |> DateTime.add(-86_400, :second) |> DateTime.truncate(:second)
+
+      Repo.update_all(from(t in Ticket, where: t.uuid == ^last.uuid),
+        set: [inserted_at: yesterday]
+      )
 
       {:ok, view, _html} =
         live(conn, "/admin/customer-support/tickets?view=unconfirmed&page=2")
@@ -91,7 +97,7 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       view |> element("#delete-unconfirmed-#{last.uuid}") |> render_click()
 
       assert has_element?(view, "#unconfirmed-count", "10")
-      assert render(view) =~ Enum.at(tickets, 1).title
+      assert render(view) =~ hd(rest).title
 
       {:ok, _} = Settings.update_setting("customer_support_per_page", "20")
     end

@@ -104,7 +104,8 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
 
     query()
     |> maybe_search(Keyword.get(opts, :search))
-    |> order_by([t], desc: t.inserted_at)
+    # The uuid breaks ties (inserted_at has whole seconds), so paging is stable.
+    |> order_by([t], desc: t.inserted_at, desc: t.uuid)
     |> limit(^per_page)
     |> offset(^((page - 1) * per_page))
     |> repo().all()

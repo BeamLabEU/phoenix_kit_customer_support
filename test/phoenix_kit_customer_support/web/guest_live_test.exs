@@ -46,6 +46,14 @@ defmodule PhoenixKitCustomerSupport.Web.GuestLiveTest do
            )
   end
 
+  test "no signed-in notice while guest requests are off", %{conn: conn} do
+    {:ok, _} = Settings.update_boolean_setting("customer_support_enabled", true)
+    conn = Plug.Test.init_test_session(conn, %{"test_user_uuid" => Ecto.UUID.generate()})
+    {:ok, view, _html} = live(conn, "/support/request")
+    assert has_element?(view, "#guest-request-disabled")
+    refute has_element?(view, "#guest-request-signed-in")
+  end
+
   test "a guest files a request through the form", %{conn: conn} do
     enable()
     {:ok, view, _html} = live(conn, "/support/request")

@@ -10,6 +10,8 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
   alias PhoenixKitCustomerSupport
   alias PhoenixKitCustomerSupport.UnconfirmedRequests
 
+  @per_page_choices ~w(10 20 50 100)
+
   @impl true
   def mount(_params, _session, socket) do
     current_user = socket.assigns[:phoenix_kit_current_user]
@@ -79,7 +81,8 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
   end
 
   @impl true
-  def handle_event("update_cleanup_days", %{"cleanup_days" => value}, socket) do
+  def handle_event("update_cleanup_days", %{"cleanup_days" => value}, socket)
+      when is_binary(value) do
     with {days, ""} <- Integer.parse(value),
          true <- days in UnconfirmedRequests.day_choices(),
          {:ok, _} <- Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), value) do
@@ -93,7 +96,8 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
   end
 
   @impl true
-  def handle_event("update_per_page", %{"per_page" => value}, socket) do
+  def handle_event("update_per_page", %{"per_page" => value}, socket)
+      when value in @per_page_choices do
     case Settings.update_setting("customer_support_per_page", value) do
       {:ok, _} ->
         {:noreply,
@@ -104,6 +108,13 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
       {:error, _} ->
         {:noreply, put_flash(socket, :error, gettext("Failed to update setting"))}
     end
+  end
+
+  # Anything else (a crafted event) changes nothing: a stored non-number
+  # would break every later mount of the ticket list.
+  def handle_event(event, _params, socket)
+      when event in ["update_per_page", "update_cleanup_days"] do
+    {:noreply, put_flash(socket, :error, gettext("Failed to update setting"))}
   end
 
   defp toggle_boolean_setting(socket, key, assign_key, message) do

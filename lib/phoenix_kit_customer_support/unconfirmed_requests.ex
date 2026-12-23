@@ -246,6 +246,8 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
     end
   end
 
+  defp lock_unconfirmed(_), do: nil
+
   defp log(%Ticket{} = ticket, action, opts) do
     PhoenixKit.Activity.log(
       "customer_support",

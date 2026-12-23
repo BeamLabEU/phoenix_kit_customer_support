@@ -180,7 +180,8 @@ defmodule PhoenixKitCustomerSupport.Web.List do
         unconfirmed_view?(socket) ->
           refresh_lists(socket)
 
-        ticket_matches_filters?(ticket, socket) ->
+        ticket_matches_filters?(ticket, socket) and
+            not Enum.any?(socket.assigns.tickets, &(&1.uuid == ticket.uuid)) ->
           tickets = [ticket | socket.assigns.tickets]
           total_count = socket.assigns.total_count + 1
 
@@ -198,6 +199,18 @@ defmodule PhoenixKitCustomerSupport.Web.List do
       end
 
     {:noreply, socket}
+  end
+
+  # In the unconfirmed view any change may take a row out of it (moved to an
+  # account, confirmed elsewhere): reload rather than patch the row.
+  def handle_info({event, _ticket}, %{assigns: %{view: "unconfirmed"}} = socket)
+      when event in [:ticket_updated] do
+    {:noreply, refresh_lists(socket)}
+  end
+
+  def handle_info({event, _ticket, _old, _new}, %{assigns: %{view: "unconfirmed"}} = socket)
+      when event in [:ticket_status_changed, :ticket_assigned] do
+    {:noreply, refresh_lists(socket)}
   end
 
   @impl true
@@ -294,18 +307,19 @@ defmodule PhoenixKitCustomerSupport.Web.List do
   defp load_tickets(%{assigns: %{view: "unconfirmed"}} = socket) do
     search = socket.assigns.search_query
     total_count = UnconfirmedRequests.count(search: search)
+    total_pages = max(1, ceil(total_count / socket.assigns.per_page))
+    # Confirming or deleting the last row of the last page must not leave an
+    # empty page behind.
+    page = min(socket.assigns.page, total_pages)
 
     tickets =
-      UnconfirmedRequests.list(
-        page: socket.assigns.page,
-        per_page: socket.assigns.per_page,
-        search: search
-      )
+      UnconfirmedRequests.list(page: page, per_page: socket.assigns.per_page, search: search)
 
     socket
+    |> assign(:page, page)
     |> assign(:tickets, tickets)
     |> assign(:total_count, total_count)
-    |> assign(:total_pages, max(1, ceil(total_count / socket.assigns.per_page)))
+    |> assign(:total_pages, total_pages)
   end
 
   defp load_tickets(socket) do

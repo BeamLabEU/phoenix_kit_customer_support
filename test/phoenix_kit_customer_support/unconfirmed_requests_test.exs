@@ -117,6 +117,7 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
 
       assert {:error, :not_unconfirmed} = UnconfirmedRequests.confirm(account_ticket(0))
       assert {:error, :not_unconfirmed} = UnconfirmedRequests.confirm("not-a-uuid")
+      assert {:error, :not_unconfirmed} = UnconfirmedRequests.delete(123)
     end
   end
 

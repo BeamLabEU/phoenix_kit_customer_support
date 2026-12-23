@@ -100,7 +100,7 @@ defmodule PhoenixKitCustomerSupport.Web.GuestNew do
       <div class="max-w-xl mx-auto px-4 py-10 space-y-6">
         <h1 class="text-2xl font-semibold">{gettext("Contact support")}</h1>
 
-        <div :if={@signed_in} id="guest-request-signed-in" class="alert alert-info">
+        <div :if={@signed_in and @enabled} id="guest-request-signed-in" class="alert alert-info">
           <div>
             {gettext(
               "You are signed in. A request sent from this form is not linked to your account and will not appear in My Tickets."

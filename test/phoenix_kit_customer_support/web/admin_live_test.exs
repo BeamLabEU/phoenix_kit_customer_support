@@ -78,6 +78,24 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       assert html =~ ticket.title
     end
 
+    test "deleting the only row of the last page falls back to the page before",
+         %{conn: conn} do
+      {:ok, _} = Settings.update_setting("customer_support_per_page", "10")
+      tickets = for _ <- 1..11, do: guest_request()
+      # Newest first: the oldest one is alone on page 2.
+      last = hd(tickets)
+
+      {:ok, view, _html} =
+        live(conn, "/admin/customer-support/tickets?view=unconfirmed&page=2")
+
+      view |> element("#delete-unconfirmed-#{last.uuid}") |> render_click()
+
+      assert has_element?(view, "#unconfirmed-count", "10")
+      assert render(view) =~ Enum.at(tickets, 1).title
+
+      {:ok, _} = Settings.update_setting("customer_support_per_page", "20")
+    end
+
     test "deleting removes the request", %{conn: conn} do
       ticket = guest_request()
       {:ok, view, _html} = live(conn, "/admin/customer-support/tickets?view=unconfirmed")
@@ -90,6 +108,13 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
   end
 
   describe "settings" do
+    test "a per-page value the page does not offer is not stored", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+      render_hook(view, "update_per_page", %{"per_page" => "abc"})
+      assert Settings.get_setting("customer_support_per_page", "20") == "20"
+      assert has_element?(view, "#flash-error")
+    end
+
     test "the anonymous-requests toggle flashes a whole translated sentence", %{conn: conn} do
       {:ok, _} = Settings.update_boolean_setting(GuestRequests.setting_key(), false)
       {:ok, view, html} = live(conn, "/admin/settings/customer-support")
@@ -122,6 +147,10 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       |> element("#unconfirmed-cleanup-days-form")
       |> render_change(%{"cleanup_days" => "5"})
 
+      assert UnconfirmedRequests.cleanup_days() == 180
+
+      # A crafted non-string value is refused without crashing the page.
+      render_hook(view, "update_cleanup_days", %{"cleanup_days" => 5})
       assert UnconfirmedRequests.cleanup_days() == 180
 
       # The cached settings outlive the sandbox: leave them at their defaults.

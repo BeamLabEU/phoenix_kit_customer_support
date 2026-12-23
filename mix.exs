@@ -65,13 +65,13 @@ defmodule PhoenixKitCustomerSupport.MixProject do
 
   defp deps do
     [
-      # Floor 3.5.0, the minimum core every PhoenixKit module requires. It
+      # Floor 3.13.0, the minimum core every PhoenixKit module requires. It
       # carries everything this module builds on: `Utils.Slug.put_slug/3`
       # (which `Ticket.changeset/2` calls) and the `file_references/0` and
       # `expected_schema/0` callbacks.
       # Patch-precise floor in the compound form, so the ceiling stays open
       # through every core 3.x (see test/core_pin_conformance_test.exs).
-      pk_dep(:phoenix_kit, ">= 3.5.0 and < 4.0.0"),
+      pk_dep(:phoenix_kit, ">= 3.13.0 and < 4.0.0"),
       {:gettext, "~> 1.0"},
       {:phoenix_live_view, "~> 1.1"},
       {:ex_doc, "~> 0.34", only: :dev, runtime: false},

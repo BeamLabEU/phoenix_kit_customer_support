@@ -38,6 +38,6 @@ config :phoenix_kit_customer_support, PhoenixKitCustomerSupport.Test.Endpoint,
 # Guest emails land in the test process (Swoosh test adapter).
 config :phoenix_kit, PhoenixKit.Mailer, adapter: Swoosh.Adapters.Test
 
-config :phoenix, :json_library, Jason
+config :phoenix, :json_library, JSON
 
 config :logger, level: :warning

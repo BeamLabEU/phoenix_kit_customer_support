@@ -9,12 +9,9 @@ no JavaScript of its own.
 
 - No inline event handlers (`onclick=`, `onerror=` …): no nonce covers an
   attribute. Use a `phx-` binding or `Phoenix.LiveView.JS`.
-- A new inline `<style>` / `<script>` carries the page's nonce. Core's
-  `PhoenixKitWeb.CSP.nonce/1` is newer than this module's core floor, so read it
-  through a feature-detecting helper (`Code.ensure_loaded?/1` +
-  `function_exported?/3` + `apply/3`, answering `nil` on an older core) in
-  `lib/phoenix_kit_customer_support/web/csp.ex`, added with its first caller
-  (model: `phoenix_kit_hello_world`). Never raise the core floor for it, and never
+- A new inline `<style>` / `<script>` carries the page's nonce. Call core's
+  `PhoenixKitWeb.CSP.nonce/1` directly: it is there since core 3.10.0, below this
+  module's floor (3.13.0), so no feature detection is needed. Never
   put a nonce into a cached body or an e-mail.
 - When introducing the first JavaScript bundle, extend the guard to scan the
   files declared by `js_sources/0` and check any inline markup they create.

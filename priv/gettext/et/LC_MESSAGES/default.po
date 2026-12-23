@@ -24,7 +24,7 @@ msgstr "Päringud"
 msgid "My Tickets"
 msgstr "Minu päringud"
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:19
+#: lib/phoenix_kit_customer_support/web/settings.ex:21
 #: lib/phoenix_kit_customer_support/web/settings.html.heex:4
 #, elixir-autogen, elixir-format
 msgid "Customer Support Settings"
@@ -41,13 +41,19 @@ msgid "Statistics"
 msgstr "Statistika"
 
 #: lib/phoenix_kit_customer_support.ex:172
+#: lib/phoenix_kit_customer_support/web/list.html.heex:24
 #: lib/phoenix_kit_customer_support/web/settings.html.heex:18
 #, elixir-autogen, elixir-format
 msgid "Total"
 msgstr "Kokku"
 
 #: lib/phoenix_kit_customer_support.ex:173
+#: lib/phoenix_kit_customer_support/web/details.html.heex:301
 #: lib/phoenix_kit_customer_support/web/guest_ticket.ex:138
+#: lib/phoenix_kit_customer_support/web/list.html.heex:37
+#: lib/phoenix_kit_customer_support/web/list.html.heex:178
+#: lib/phoenix_kit_customer_support/web/list.html.heex:209
+#: lib/phoenix_kit_customer_support/web/list.html.heex:346
 #: lib/phoenix_kit_customer_support/web/settings.html.heex:22
 #, elixir-autogen, elixir-format
 msgid "Open"
@@ -426,22 +432,22 @@ msgstr "Vastutaja"
 msgid "Attachments (%{count})"
 msgstr "Manused (%{count})"
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:129
+#: lib/phoenix_kit_customer_support/web/settings.ex:140
 #, elixir-autogen, elixir-format
 msgid "Attachments turned off"
 msgstr "Manused on välja lülitatud"
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:128
+#: lib/phoenix_kit_customer_support/web/settings.ex:139
 #, elixir-autogen, elixir-format
 msgid "Attachments turned on"
 msgstr "Manused on sisse lülitatud"
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:139
+#: lib/phoenix_kit_customer_support/web/settings.ex:150
 #, elixir-autogen, elixir-format
 msgid "Automatic cleanup of unconfirmed requests turned off"
 msgstr "Kinnitamata pöördumiste automaatne kustutamine on välja lülitatud"
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:136
+#: lib/phoenix_kit_customer_support/web/settings.ex:147
 #, elixir-autogen, elixir-format
 msgid "Automatic cleanup of unconfirmed requests turned on"
 msgstr "Kinnitamata pöördumiste automaatne kustutamine on sisse lülitatud"
@@ -456,7 +462,7 @@ msgstr "Ootab vastust"
 msgid "Being worked on"
 msgstr "Tegeletakse"
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:88
+#: lib/phoenix_kit_customer_support/web/settings.ex:91
 #, elixir-autogen, elixir-format
 msgid "Cleanup period updated"
 msgstr "Kustutamise periood on uuendatud"
@@ -539,9 +545,10 @@ msgstr "Kustuta kinnitamata pöördumised, mis on vanemad kui"
 msgid "Edit ticket"
 msgstr "Muuda piletit"
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:91
-#: lib/phoenix_kit_customer_support/web/settings.ex:105
-#: lib/phoenix_kit_customer_support/web/settings.ex:121
+#: lib/phoenix_kit_customer_support/web/settings.ex:94
+#: lib/phoenix_kit_customer_support/web/settings.ex:109
+#: lib/phoenix_kit_customer_support/web/settings.ex:117
+#: lib/phoenix_kit_customer_support/web/settings.ex:132
 #, elixir-autogen, elixir-format
 msgid "Failed to update setting"
 msgstr "Seadet ei õnnestunud uuendada"
@@ -551,12 +558,12 @@ msgstr "Seadet ei õnnestunud uuendada"
 msgid "Internal Notes (%{count})"
 msgstr "Sisemised märkused (%{count})"
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:127
+#: lib/phoenix_kit_customer_support/web/settings.ex:138
 #, elixir-autogen, elixir-format
 msgid "Internal notes turned off"
 msgstr "Sisemised märkused on välja lülitatud"
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:126
+#: lib/phoenix_kit_customer_support/web/settings.ex:137
 #, elixir-autogen, elixir-format
 msgid "Internal notes turned on"
 msgstr "Sisemised märkused on sisse lülitatud"
@@ -610,7 +617,7 @@ msgstr "Kinnitamata pöördumisi pole"
 #: lib/phoenix_kit_customer_support/web/settings.html.heex:181
 #, elixir-autogen, elixir-format
 msgid "Once a day, permanently deletes requests without an account whose sender never confirmed their email, once they are older than the period below. Confirmed requests and tickets from accounts are never deleted. Off by default; until then, unconfirmed requests stay in the Unconfirmed view of the ticket list."
-msgstr "Kord päevas kustutatakse jäädavalt kontota pöördumised, mille saatja ei kinnitanud oma e-posti, kui need on allpool valitud perioodist vanemad. Kinnitatud pöördumisi ja kontoga piletid ei kustutata kunagi. Vaikimisi välja lülitatud; seni jäävad kinnitamata pöördumised piletite loendi vaatesse „Kinnitamata“."
+msgstr "Kord päevas kustutatakse jäädavalt kontota pöördumised, mille saatja ei kinnitanud oma e-posti, kui need on allpool valitud perioodist vanemad. Kinnitatud pöördumisi ja kontoga pileteid ei kustutata kunagi. Vaikimisi välja lülitatud; seni jäävad kinnitamata pöördumised piletite loendi vaatesse „Kinnitamata“."
 
 #: lib/phoenix_kit_customer_support/web/guest_new.ex:109
 #, elixir-autogen, elixir-format
@@ -632,12 +639,12 @@ msgstr "Ava uuesti"
 msgid "Reopen Ticket"
 msgstr "Ava pilet uuesti"
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:131
+#: lib/phoenix_kit_customer_support/web/settings.ex:142
 #, elixir-autogen, elixir-format
 msgid "Reopening tickets turned off"
 msgstr "Piletite taasavamine on välja lülitatud"
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:130
+#: lib/phoenix_kit_customer_support/web/settings.ex:141
 #, elixir-autogen, elixir-format
 msgid "Reopening tickets turned on"
 msgstr "Piletite taasavamine on sisse lülitatud"
@@ -652,12 +659,12 @@ msgstr "Pöördumine on kinnitatud. See on nüüd piletite loendis."
 msgid "Request deleted."
 msgstr "Pöördumine on kustutatud."
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:133
+#: lib/phoenix_kit_customer_support/web/settings.ex:144
 #, elixir-autogen, elixir-format
 msgid "Requests without an account turned off"
 msgstr "Pöördumised ilma kontota on välja lülitatud"
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:132
+#: lib/phoenix_kit_customer_support/web/settings.ex:143
 #, elixir-autogen, elixir-format
 msgid "Requests without an account turned on"
 msgstr "Pöördumised ilma kontota on sisse lülitatud"
@@ -729,7 +736,7 @@ msgstr "See pöördumine ei ole enam kinnitamata."
 msgid "Ticket"
 msgstr "Pilet"
 
-#: lib/phoenix_kit_customer_support/web/settings.ex:101
+#: lib/phoenix_kit_customer_support/web/settings.ex:105
 #, elixir-autogen, elixir-format
 msgid "Tickets per page updated"
 msgstr "Piletite arv lehel on uuendatud"
@@ -766,3 +773,8 @@ msgstr "Olete sisse logitud. Selle vormiga saadetud pöördumine ei seostu teie 
 #, elixir-autogen, elixir-format
 msgid "by %{name}"
 msgstr "muutja: %{name}"
+
+#: lib/phoenix_kit_customer_support/web/list.html.heex:106
+#, elixir-autogen, elixir-format
+msgid "Unconfirmed"
+msgstr "Kinnitamata"

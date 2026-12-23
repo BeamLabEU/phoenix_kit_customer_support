@@ -21,7 +21,7 @@
       rounded="xl"
       color="primary"
       value={@stats.total}
-      title={gettext("Total")}
+      title={cs_gettext("Total")}
       subtitle={cs_gettext("All support requests")}
     >
       <:icon>
@@ -34,7 +34,7 @@
       rounded="xl"
       color="info"
       value={@stats.open}
-      title={gettext("Open")}
+      title={cs_gettext("Open")}
       subtitle={cs_gettext("Awaiting response")}
     >
       <:icon>
@@ -103,7 +103,7 @@
       id="ticket-view-unconfirmed"
       class={["tab gap-2", @view == "unconfirmed" && "tab-active"]}
     >
-      {gettext("Unconfirmed")}
+      {cs_gettext("Unconfirmed")}
       <span id="unconfirmed-count" class="badge badge-sm badge-warning">{@unconfirmed_count}</span>
     </.link>
   </div>
@@ -175,7 +175,7 @@
               <label :if={@view != "unconfirmed"} class="select select-sm w-36">
                 <select name="filters[status]">
                   <option value="">{cs_gettext("All Statuses")}</option>
-                  <option value="open" selected={@status_filter == "open"}>{gettext("Open")}</option>
+                  <option value="open" selected={@status_filter == "open"}>{cs_gettext("Open")}</option>
                   <option value="in_progress" selected={@status_filter == "in_progress"}>
                     {cs_gettext("In Progress")}
                   </option>
@@ -206,7 +206,7 @@
               <div class="font-medium text-sm leading-snug">{ticket.title}</div>
               <%= case ticket.status do %>
                 <% "open" -> %>
-                  <span class="badge badge-info whitespace-nowrap shrink-0">{gettext("Open")}</span>
+                  <span class="badge badge-info whitespace-nowrap shrink-0">{cs_gettext("Open")}</span>
                 <% "in_progress" -> %>
                   <span class="badge badge-warning whitespace-nowrap shrink-0">
                     {cs_gettext("In Progress")}
@@ -343,7 +343,7 @@
                 <.table_default_cell>
                   <%= case ticket.status do %>
                     <% "open" -> %>
-                      <span class="badge badge-info whitespace-nowrap">{gettext("Open")}</span>
+                      <span class="badge badge-info whitespace-nowrap">{cs_gettext("Open")}</span>
                     <% "in_progress" -> %>
                       <span class="badge badge-warning whitespace-nowrap">
                         {cs_gettext("In Progress")}

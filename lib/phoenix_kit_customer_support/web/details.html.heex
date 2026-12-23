@@ -298,7 +298,7 @@
             <div class="mt-1">
               <%= case @ticket.status do %>
                 <% "open" -> %>
-                  <span class="badge badge-info badge-lg h-auto">{gettext("Open")}</span>
+                  <span class="badge badge-info badge-lg h-auto">{cs_gettext("Open")}</span>
                 <% "in_progress" -> %>
                   <span class="badge badge-warning badge-lg h-auto">
                     {cs_gettext("In Progress")}

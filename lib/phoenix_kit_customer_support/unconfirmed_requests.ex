@@ -20,6 +20,13 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   than 30). Confirmed and account tickets are never touched. Many sites
   are checked rarely, so nothing is deleted unless an admin switches it on.
 
+  The cleanup takes only requests nobody worked on: one that staff
+  assigned, moved out of `open` or wrote a reply or internal note on is
+  kept (it stays in the Unconfirmed view, where staff delete it by hand),
+  so no staff work is lost to a nightly run. It also never deletes a
+  request whose emailed link can still be valid: the age used is never
+  shorter than `GuestRequests.link_max_age/0`.
+
   Deletes are permanent (the comments, status history and attachment rows
   of the ticket go with it through `ON DELETE CASCADE`): the point of
   removing an unconfirmed request is that a stranger's name and email stop
@@ -32,7 +39,9 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
 
   alias PhoenixKit.Settings
   alias PhoenixKitCustomerSupport.Events
+  alias PhoenixKitCustomerSupport.GuestRequests
   alias PhoenixKitCustomerSupport.Ticket
+  alias PhoenixKitCustomerSupport.TicketComment
 
   @cleanup_enabled_key "customer_support_unconfirmed_cleanup_enabled"
   @cleanup_days_key "customer_support_unconfirmed_cleanup_days"
@@ -80,6 +89,7 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   @spec query() :: Ecto.Query.t()
   def query do
     from(t in Ticket,
+      as: :ticket,
       where: is_nil(t.user_uuid) and not is_nil(t.guest_email) and is_nil(t.guest_verified_at)
     )
   end
@@ -205,19 +215,25 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
 
   @doc """
   Deletes unconfirmed guest requests created more than `days` days ago
-  (`days` is raised to #{@min_days} if lower). Confirmed and account tickets
-  are never matched. Returns `{:ok, count}`; a non-zero run is logged.
+  (`days` is raised to #{@min_days} if lower, and to the guest link's
+  lifetime if that is longer, so a link that still works never points at a
+  deleted request). Confirmed and account tickets are never matched, and
+  neither is a request staff worked on (assigned, no longer `open`, or
+  with a reply or internal note). Returns `{:ok, count}`; a non-zero run
+  is logged.
   """
   @spec purge_older_than(integer()) :: {:ok, non_neg_integer()}
   def purge_older_than(days) when is_integer(days) do
-    days = max(days, @min_days)
-    cutoff = DateTime.utc_now() |> DateTime.add(-days * 86_400, :second)
+    age = max(max(days, @min_days) * 86_400, GuestRequests.link_max_age())
+    days = div(age, 86_400)
+    cutoff = DateTime.utc_now() |> DateTime.add(-age, :second)
 
     # Postgres re-checks the WHERE on a row a concurrent transaction changed,
     # so a request confirmed while this runs is not deleted.
     {count, _} =
       query()
       |> where([t], t.inserted_at < ^cutoff)
+      |> untouched()
       |> repo().delete_all()
 
     if count > 0 do
@@ -234,6 +250,17 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   end
 
   # ── internals ─────────────────────────────────────────────────────────
+
+  # Requests no staff member worked on. Comments are checked by row, not by
+  # `comment_count`, so an internal note counts whatever the counter says.
+  defp untouched(query) do
+    where(
+      query,
+      [t],
+      t.status == "open" and is_nil(t.assigned_to_uuid) and
+        not exists(from(c in TicketComment, where: c.ticket_uuid == parent_as(:ticket).uuid))
+    )
+  end
 
   defp lock_unconfirmed(%Ticket{uuid: uuid}), do: lock_unconfirmed(uuid)
 

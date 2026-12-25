@@ -88,6 +88,20 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
       assert uuid == ticket.uuid
       assert UnconfirmedRequests.count(search: ticket.guest_email) == 1
     end
+
+    test "pages requests created in the same second in one stable order" do
+      uuids = for _ <- 1..5, do: guest_request().uuid
+      at = DateTime.utc_now() |> DateTime.truncate(:second)
+      Repo.update_all(from(t in Ticket, where: t.uuid in ^uuids), set: [inserted_at: at])
+
+      paged =
+        Enum.flat_map(1..3, fn page ->
+          UnconfirmedRequests.list(page: page, per_page: 2) |> Enum.map(& &1.uuid)
+        end)
+
+      # Exact order (uuid descending), so it cannot pass by luck of heap order.
+      assert paged == Enum.sort(uuids, :desc)
+    end
   end
 
   describe "confirm/2" do
@@ -139,7 +153,11 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
         )
 
       assert entry.actor_uuid == staff.uuid
-      refute inspect(entry.metadata) =~ ticket.guest_email
+
+      dump = inspect(Map.from_struct(entry), limit: :infinity, printable_limit: :infinity)
+      refute dump =~ ticket.guest_email
+      refute dump =~ ticket.guest_name
+      refute dump =~ ticket.title
     end
 
     test "never deletes a confirmed or account ticket" do
@@ -180,8 +198,76 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
       assert exists?(old_confirmed)
       assert exists?(old_account)
 
+      assert [%{mode: "auto", metadata: %{"count" => 1, "older_than_days" => 60}}] =
+               Repo.all(
+                 from(e in PhoenixKit.Activity.Entry,
+                   where: e.action == "customer_support.guest_requests_purged"
+                 )
+               )
+
       # The cached setting outlives the sandbox: leave it off for other tests.
       {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), false)
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
+    end
+
+    test "keeps an old unconfirmed request that staff worked on" do
+      staff = user()
+      untouched = guest_request(400)
+      assigned = guest_request(400)
+      in_progress = guest_request(400)
+      noted = guest_request(400)
+      replied = guest_request(400)
+
+      Repo.update_all(from(t in Ticket, where: t.uuid == ^assigned.uuid),
+        set: [assigned_to_uuid: staff.uuid]
+      )
+
+      Repo.update_all(from(t in Ticket, where: t.uuid == ^in_progress.uuid),
+        set: [status: "in_progress"]
+      )
+
+      {:ok, _} =
+        PhoenixKitCustomerSupport.create_internal_note(noted.uuid, staff.uuid, %{content: "note"})
+
+      {:ok, _} =
+        PhoenixKitCustomerSupport.create_comment(replied.uuid, staff.uuid, %{content: "reply"})
+
+      assert {:ok, 1} = UnconfirmedRequests.purge_older_than(60)
+
+      refute exists?(untouched)
+      assert exists?(assigned)
+      assert exists?(in_progress)
+      assert exists?(noted)
+      assert exists?(replied)
+    end
+
+    test "never deletes a request whose emailed link can still be valid" do
+      Application.put_env(:phoenix_kit_customer_support, :guest_link_max_age, 100 * 86_400)
+
+      on_exit(fn ->
+        Application.delete_env(:phoenix_kit_customer_support, :guest_link_max_age)
+      end)
+
+      link_still_valid = guest_request(61)
+      link_expired = guest_request(101)
+
+      assert {:ok, 1} = UnconfirmedRequests.purge_older_than(60)
+
+      assert exists?(link_still_valid)
+      refute exists?(link_expired)
+
+      assert [%{metadata: %{"older_than_days" => 100}}] =
+               Repo.all(
+                 from(e in PhoenixKit.Activity.Entry,
+                   where: e.action == "customer_support.guest_requests_purged"
+                 )
+               )
+    end
+
+    test "an unreadable stored period falls back to 90 days" do
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "abc")
+      assert UnconfirmedRequests.cleanup_days() == 90
+
       {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
     end
 

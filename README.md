@@ -67,7 +67,7 @@ With customer support enabled, turn on **Allow requests without an account** in 
 
 A guest link is a bearer credential carried in the URL path: anything that records request paths (access logs, Phoenix's own request log, an error tracker) holds working links until they expire. Keep those logs as private as the tickets, or shorten `:guest_link_max_age`.
 
-A request whose sender never opens the link stays out of the ticket lists and counts. Staff find these on the **Unconfirmed** view of the admin ticket list, where they can confirm one by hand (it then becomes a normal ticket) or delete it. Nothing is deleted automatically unless an admin turns on **Delete old unconfirmed requests automatically** in customer support settings and picks an age (30 days or more); a daily job (`PhoenixKitCustomerSupport.Workers.UnconfirmedCleanupWorker`, declared through `oban_crons/0` and written into the host's crontab by `mix phoenix_kit.update`) then permanently deletes unconfirmed requests older than that. Confirmed requests and account tickets are never touched.
+A request whose sender never opens the link stays out of the ticket lists and counts. Staff find these on the **Unconfirmed** view of the admin ticket list, where they can confirm one by hand (it then becomes a normal ticket) or delete it. Nothing is deleted automatically unless an admin turns on **Delete old unconfirmed requests automatically** in customer support settings and picks an age (30 days or more); a daily job (`PhoenixKitCustomerSupport.Workers.UnconfirmedCleanupWorker`, declared through `oban_crons/0` and written into the host's crontab by `mix phoenix_kit.update`) then permanently deletes unconfirmed requests older than that. Confirmed requests and account tickets are never touched, and neither is an unconfirmed request staff worked on (assigned, moved out of Open, or with a reply or internal note): that one stays in the Unconfirmed view until staff confirm or delete it. A public reply on an unconfirmed request is not emailed to the sender (the details page says so); confirm the request first.
 
 ## Settings
 
@@ -82,8 +82,8 @@ The following settings keys control this module's behaviour. They are managed vi
 | `customer_support_attachments_enabled` | `true` | Allows file attachments to be added to tickets and comments. |
 | `customer_support_allow_reopen` | `true` | Permits closed tickets to be reopened by users or agents. |
 | `customer_support_allow_anonymous_requests` | `false` | Allows guests to file requests and access them by email link. |
-| `customer_support_unconfirmed_cleanup_enabled` | `false` | Deletes unconfirmed guest requests daily once they are older than the period below. |
-| `customer_support_unconfirmed_cleanup_days` | `90` | Age in days (at least 30) after which the cleanup deletes an unconfirmed guest request. |
+| `customer_support_unconfirmed_cleanup_enabled` | `false` | Deletes unconfirmed guest requests daily once they are older than the period below. A request staff assigned, replied to, wrote a note on or moved out of Open is kept. |
+| `customer_support_unconfirmed_cleanup_days` | `90` | Age in days (at least 30, and never less than the guest link's lifetime) after which the cleanup deletes an unconfirmed guest request. |
 
 ## Removing this module
 

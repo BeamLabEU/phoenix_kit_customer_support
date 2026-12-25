@@ -2,8 +2,8 @@ defmodule PhoenixKitCustomerSupport.Web.New do
   @moduledoc """
   LiveView for creating new support tickets from admin panel.
 
-  Admins can create tickets on behalf of users with title, description,
-  priority, and optional file attachments.
+  Staff create a ticket with a title, a description and optional file
+  attachments.
   """
   use PhoenixKitWeb, :live_view
 
@@ -14,6 +14,11 @@ defmodule PhoenixKitCustomerSupport.Web.New do
   alias PhoenixKitCustomerSupport
   alias PhoenixKitCustomerSupport.Ticket
   alias PhoenixKitCustomerSupport.Uploads
+
+  # What the form holds. Everything else `Ticket.changeset/2` casts
+  # (assignee, slug, status dates, metadata) is not the submitter's to set.
+  @form_fields ["title", "description"]
+  @max_files 5
 
   @impl true
   def mount(_params, _session, socket) do
@@ -50,7 +55,7 @@ defmodule PhoenixKitCustomerSupport.Web.New do
   defp maybe_allow_upload(socket, true) do
     allow_upload(socket, :attachments,
       accept: ~w(.jpg .jpeg .png .gif .webp .pdf .doc .docx .txt),
-      max_entries: 5,
+      max_entries: @max_files,
       max_file_size: 10_000_000,
       auto_upload: true,
       progress: &handle_upload_progress/3
@@ -60,12 +65,24 @@ defmodule PhoenixKitCustomerSupport.Web.New do
   defp maybe_allow_upload(socket, false), do: socket
 
   defp handle_upload_progress(:attachments, entry, socket) do
-    if entry.done? do
-      {:noreply, consume_done_entry(socket, entry)}
-    else
-      {:noreply, socket}
+    cond do
+      not entry.done? ->
+        {:noreply, socket}
+
+      # `max_entries` counts only the entries still in the upload, and a
+      # consumed one leaves it: the files already stored count here.
+      length(socket.assigns.pending_file_uuids) >= @max_files ->
+        {:noreply,
+         socket
+         |> cancel_upload(:attachments, entry.ref)
+         |> assign(:upload_errors, Enum.uniq(socket.assigns.upload_errors ++ [too_many_files()]))}
+
+      true ->
+        {:noreply, consume_done_entry(socket, entry)}
     end
   end
+
+  defp too_many_files, do: gettext("Too many files")
 
   defp consume_done_entry(socket, entry) do
     case Uploads.consume_entry(socket, entry, socket.assigns.current_user, "Ticket") do
@@ -93,7 +110,7 @@ defmodule PhoenixKitCustomerSupport.Web.New do
   def handle_event("validate", %{"ticket" => params}, socket) do
     changeset =
       socket.assigns.ticket
-      |> Ticket.changeset(params)
+      |> Ticket.changeset(Map.take(params, @form_fields))
       |> Map.put(:action, :validate)
 
     {:noreply, assign(socket, :form, to_form(changeset))}
@@ -112,7 +129,7 @@ defmodule PhoenixKitCustomerSupport.Web.New do
     # Files are already consumed via the progress callback; just clear any
     # errored entries so they don't linger in the upload UI on next render.
     socket = maybe_cancel_errored(socket)
-    pending_file_uuids = socket.assigns.pending_file_uuids
+    pending_file_uuids = Enum.take(socket.assigns.pending_file_uuids, @max_files)
 
     # Determine the user for the ticket
     # If admin is creating for a specific user, use that user_uuid
@@ -124,8 +141,7 @@ defmodule PhoenixKitCustomerSupport.Web.New do
         uuid -> uuid
       end
 
-    # Merge the determined user_uuid into params
-    params = Map.put(params, "user_uuid", user_uuid)
+    params = Map.take(params, @form_fields)
 
     try do
       case PhoenixKitCustomerSupport.create_ticket(user_uuid, params) do

@@ -43,7 +43,7 @@ defmodule PhoenixKitCustomerSupport.Web.Edit do
         |> assign(:changeset, changeset)
         |> assign(:form, to_form(changeset))
         |> assign(:current_user, current_user)
-        |> assign(:staff_users, list_support_staff())
+        |> assign(:staff_users, staff_options(ticket))
         |> assign(:action, :edit)
     end
   end
@@ -163,6 +163,10 @@ defmodule PhoenixKitCustomerSupport.Web.Edit do
   end
 
   defp save_ticket(socket, :edit, params) do
+    # Only what the form holds; the changeset also casts the customer, the
+    # slug, the status dates and metadata.
+    params = Map.take(params, ["title", "description", "assigned_to_uuid", "status"])
+
     case PhoenixKitCustomerSupport.update_ticket(socket.assigns.ticket, params) do
       {:ok, ticket} ->
         {:noreply,
@@ -179,6 +183,16 @@ defmodule PhoenixKitCustomerSupport.Web.Edit do
       Logger.error("Ticket save failed: #{Exception.message(e)}")
       {:noreply, put_flash(socket, :error, "Something went wrong. Please try again.")}
   end
+
+  # The current assignee is always an option: someone the staff query misses
+  # (a custom role, an account beyond its page) would otherwise be dropped
+  # from the select, and saving the form would unassign the ticket.
+  defp staff_options(%Ticket{assigned_to: %{uuid: uuid} = assignee}) do
+    staff = list_support_staff()
+    if Enum.any?(staff, &(&1.uuid == uuid)), do: staff, else: [assignee | staff]
+  end
+
+  defp staff_options(_ticket), do: list_support_staff()
 
   defp list_all_users do
     # Get all users for customer selection

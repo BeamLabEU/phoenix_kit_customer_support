@@ -39,35 +39,6 @@
         <% end %>
       </div>
 
-      <%!-- Priority --%>
-      <div class="fieldset">
-        <label class="label" for="ticket_priority">
-          <span class="fieldset-legend font-medium">{gettext("Priority")}</span>
-        </label>
-        <label class="select w-full max-w-xs">
-          <select
-            id="ticket_priority"
-            name="ticket[priority]"
-          >
-            <option
-              value="low"
-              selected={@form[:priority].value == "low" || @form[:priority].value == nil}
-            >
-              {gettext("Low")}
-            </option>
-            <option value="medium" selected={@form[:priority].value == "medium"}>
-              {gettext("Medium")}
-            </option>
-            <option value="high" selected={@form[:priority].value == "high"}>
-              {gettext("High")}
-            </option>
-            <option value="urgent" selected={@form[:priority].value == "urgent"}>
-              {gettext("Urgent")}
-            </option>
-          </select>
-        </label>
-      </div>
-
       <%!-- Description --%>
       <div class="fieldset">
         <label class="label" for="ticket_description">

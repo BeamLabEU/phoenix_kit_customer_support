@@ -31,7 +31,7 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
         nil ->
           {:ok,
            socket
-           |> put_flash(:error, "Ticket not found")
+           |> put_flash(:error, cs_gettext("Ticket not found"))
            |> push_navigate(to: Routes.path("/admin/customer-support/tickets"))}
 
         ticket ->
@@ -40,7 +40,7 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
 
           socket =
             socket
-            |> assign(:page_title, "Ticket: #{ticket.title}")
+            |> assign(:page_title, cs_gettext("Ticket: %{title}", title: ticket.title))
             |> assign(:ticket, ticket)
             |> assign(:current_user, current_user)
             |> assign(:can_view_internal, true)
@@ -64,7 +64,7 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
     else
       {:ok,
        socket
-       |> put_flash(:error, "Tickets module is not enabled")
+       |> put_flash(:error, cs_gettext("Customer support is not enabled"))
        |> push_navigate(to: Routes.path("/admin"))}
     end
   end
@@ -82,7 +82,7 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
     is_internal = Map.get(params, "is_internal", "false") == "true"
 
     if content == "" do
-      {:noreply, put_flash(socket, :error, "Comment cannot be empty")}
+      {:noreply, put_flash(socket, :error, cs_gettext("Comment cannot be empty"))}
     else
       result =
         if is_internal do
@@ -99,13 +99,19 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
         {:ok, _comment} ->
           {:noreply,
            socket
-           |> put_flash(:info, if(is_internal, do: "Internal note added", else: "Comment added"))
+           |> put_flash(
+             :info,
+             if(is_internal,
+               do: cs_gettext("Internal note added"),
+               else: cs_gettext("Comment added")
+             )
+           )
            |> assign(:comment_form, %{"content" => "", "is_internal" => false})
            |> reload_ticket()
            |> load_comments()}
 
         {:error, _} ->
-          {:noreply, put_flash(socket, :error, "Failed to add comment")}
+          {:noreply, put_flash(socket, :error, cs_gettext("Failed to add comment"))}
       end
     end
   end
@@ -133,7 +139,10 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
       {:ok, updated_ticket} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Status updated to #{new_status}")
+         |> put_flash(
+           :info,
+           cs_gettext("Status updated to %{status}", status: status_label(new_status))
+         )
          |> assign(
            :ticket,
            PhoenixKitCustomerSupport.get_ticket!(updated_ticket.uuid,
@@ -143,13 +152,13 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
          |> load_status_history()}
 
       {:error, :invalid_transition} ->
-        {:noreply, put_flash(socket, :error, "Invalid status transition")}
+        {:noreply, put_flash(socket, :error, cs_gettext("Invalid status transition"))}
 
       {:error, :reopen_not_allowed} ->
-        {:noreply, put_flash(socket, :error, "Reopening tickets is not allowed")}
+        {:noreply, put_flash(socket, :error, cs_gettext("Reopening tickets is not allowed"))}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Failed to update status")}
+        {:noreply, put_flash(socket, :error, cs_gettext("Failed to update status"))}
     end
   end
 
@@ -162,7 +171,7 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
       {:ok, updated_ticket} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Ticket assigned to you")
+         |> put_flash(:info, cs_gettext("Ticket assigned to you"))
          |> assign(
            :ticket,
            PhoenixKitCustomerSupport.get_ticket!(updated_ticket.uuid,
@@ -172,7 +181,7 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
          |> load_status_history()}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Failed to assign ticket")}
+        {:noreply, put_flash(socket, :error, cs_gettext("Failed to assign ticket"))}
     end
   end
 
@@ -180,19 +189,19 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
   def handle_event("delete_comment", %{"uuid" => comment_uuid}, socket) do
     case PhoenixKitCustomerSupport.get_comment!(comment_uuid) do
       nil ->
-        {:noreply, put_flash(socket, :error, "Comment not found")}
+        {:noreply, put_flash(socket, :error, cs_gettext("Comment not found"))}
 
       comment ->
         case PhoenixKitCustomerSupport.delete_comment(comment) do
           {:ok, _} ->
             {:noreply,
              socket
-             |> put_flash(:info, "Comment deleted")
+             |> put_flash(:info, cs_gettext("Comment deleted"))
              |> reload_ticket()
              |> load_comments()}
 
           {:error, _} ->
-            {:noreply, put_flash(socket, :error, "Failed to delete comment")}
+            {:noreply, put_flash(socket, :error, cs_gettext("Failed to delete comment"))}
         end
     end
   end
@@ -213,11 +222,11 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
       {:ok, _} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Attachment removed")
+         |> put_flash(:info, cs_gettext("Attachment removed"))
          |> load_attachments()}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Failed to remove attachment")}
+        {:noreply, put_flash(socket, :error, cs_gettext("Failed to remove attachment"))}
     end
   end
 
@@ -232,7 +241,10 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
     {:noreply,
      socket
      |> assign(:show_media_selector, false)
-     |> put_flash(:info, "#{length(file_uuids)} file(s) attached")
+     |> put_flash(
+       :info,
+       cs_ngettext("%{count} file attached", "%{count} files attached", length(file_uuids))
+     )
      |> load_attachments()}
   end
 
@@ -296,6 +308,20 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
   end
 
   # Private functions
+
+  # The status as staff read it (the stored key is English and lower-case).
+  defp status_label("open"), do: cs_gettext("Open")
+  defp status_label("in_progress"), do: cs_gettext("In Progress")
+  defp status_label("resolved"), do: cs_gettext("Resolved")
+  defp status_label("closed"), do: cs_gettext("Closed")
+  defp status_label(other), do: other
+
+  # A guest request whose sender never opened the emailed link: a public
+  # reply on it is not mailed (`GuestRequests.notify_reply/2`).
+  defp unconfirmed_guest?(ticket) do
+    is_nil(ticket.user_uuid) and not is_nil(ticket.guest_email) and
+      is_nil(ticket.guest_verified_at)
+  end
 
   defp load_comments(socket) do
     ticket = socket.assigns.ticket

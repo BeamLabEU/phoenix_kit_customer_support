@@ -175,6 +175,18 @@
 
           <%!-- Add Comment Form --%>
           <div class="divider"></div>
+          <div
+            :if={unconfirmed_guest?(@ticket)}
+            id="unconfirmed-reply-notice"
+            class="alert alert-warning mb-4 text-sm"
+          >
+            <.icon name="hero-envelope" class="w-5 h-5" />
+            <span>
+              {cs_gettext(
+                "The sender has not confirmed this email address, so a reply written here is not emailed to them. Confirm the request in the Unconfirmed view of the ticket list first; replies written before that are not sent afterwards."
+              )}
+            </span>
+          </div>
           <form phx-submit="add_comment" class="space-y-4">
             <input type="hidden" name="comment[is_internal]" value="false" />
             <textarea
@@ -463,9 +475,9 @@
                 <div>
                   <div>
                     <%= if entry.from_status do %>
-                      <span class="badge badge-xs h-auto">{entry.from_status}</span> →
+                      <span class="badge badge-xs h-auto">{status_label(entry.from_status)}</span> →
                     <% end %>
-                    <span class="badge badge-xs badge-primary">{entry.to_status}</span>
+                    <span class="badge badge-xs badge-primary">{status_label(entry.to_status)}</span>
                   </div>
                   <div class="text-base-content/50 mt-1">
                     {cs_gettext("by %{name}",

@@ -1,0 +1,310 @@
+defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
+  use PhoenixKitCustomerSupport.LiveCase, async: false
+
+  import PhoenixKitCustomerSupport.Test.FileFixture
+
+  alias PhoenixKit.Settings
+  alias PhoenixKitCustomerSupport.Events
+  alias PhoenixKitCustomerSupport.Ticket
+
+  setup %{conn: conn} do
+    {:ok, _} = Settings.update_boolean_setting("customer_support_enabled", true)
+    {:ok, _} = Settings.update_setting("customer_support_per_page", "20")
+
+    # Signed in as this user: staff on the admin pages, the customer on the
+    # dashboard ones.
+    me = user_fixture()
+
+    {:ok, conn: Plug.Test.init_test_session(conn, %{"test_user_uuid" => me.uuid}), me: me}
+  end
+
+  defp user_fixture do
+    n = System.unique_integer([:positive])
+
+    Repo.insert!(%PhoenixKit.Users.Auth.User{
+      email: "person#{n}@example.com",
+      username: "person_#{n}",
+      hashed_password: "$2b$12$notarealhashjustenoughtosatisfythecolumn",
+      is_active: true
+    })
+  end
+
+  defp ticket_fixture(user, attrs \\ %{}) do
+    {:ok, ticket} =
+      PhoenixKitCustomerSupport.create_ticket(
+        user.uuid,
+        Map.merge(
+          %{
+            "title" => "Ticket #{System.unique_integer([:positive])}",
+            "description" => "Something is wrong"
+          },
+          attrs
+        )
+      )
+
+    ticket
+  end
+
+  defp occurrences(html, text), do: length(String.split(html, text)) - 1
+
+  describe "admin details" do
+    test "Assign to me keeps the page alive and shows the new assignee", %{conn: conn, me: me} do
+      ticket = ticket_fixture(user_fixture())
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
+
+      view |> element("button[phx-click=assign_to_me]") |> render_click()
+
+      # The page also receives its own broadcast; render once more after it.
+      html = render(view)
+      assert html =~ me.email
+      assert has_element?(view, "#flash-info")
+      assert Repo.get!(Ticket, ticket.uuid).assigned_to_uuid == me.uuid
+    end
+
+    test "the staff list survives another staff member's assignment", %{conn: conn, me: me} do
+      ticket = ticket_fixture(user_fixture())
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets")
+
+      loaded = PhoenixKitCustomerSupport.get_ticket!(ticket.uuid, preload: [:user, :assigned_to])
+      {:ok, _} = PhoenixKitCustomerSupport.assign_ticket(loaded, me.uuid, me)
+
+      assert render(view) =~ me.email
+    end
+
+    test "Add Files attaches only the files that are not attached yet", %{conn: conn, me: me} do
+      ticket = ticket_fixture(me)
+      [a, b, c] = for name <- ~w(a.txt b.txt c.txt), do: file_fixture(me, name)
+      {:ok, _} = PhoenixKitCustomerSupport.add_attachment_to_ticket(ticket.uuid, a.uuid)
+      {:ok, _} = PhoenixKitCustomerSupport.add_attachment_to_ticket(ticket.uuid, b.uuid)
+
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
+
+      # The selector returns its whole selection, the attached files included.
+      send(view.pid, {:media_selected, [a.uuid, b.uuid, c.uuid]})
+      html = render(view)
+
+      attached = PhoenixKitCustomerSupport.list_ticket_attachments(ticket.uuid)
+      assert Enum.map(attached, & &1.file_uuid) == [a.uuid, b.uuid, c.uuid]
+      assert view |> element("#flash-info") |> render() =~ "1 file attached"
+      assert occurrences(html, "a.txt") == 1
+    end
+
+    test "deleting a comment that is already gone, or another ticket's, says so",
+         %{conn: conn, me: me} do
+      ticket = ticket_fixture(me)
+      other = ticket_fixture(me)
+
+      {:ok, foreign} =
+        PhoenixKitCustomerSupport.create_comment(other.uuid, me.uuid, %{content: "Elsewhere"})
+
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
+
+      render_click(view, "delete_comment", %{"uuid" => Ecto.UUID.generate()})
+      assert has_element?(view, "#flash-error")
+
+      render_click(view, "delete_comment", %{"uuid" => foreign.uuid})
+      assert has_element?(view, "#flash-error")
+      assert PhoenixKitCustomerSupport.get_ticket_comment(other.uuid, foreign.uuid)
+
+      render_click(view, "remove_attachment", %{"uuid" => Ecto.UUID.generate()})
+      assert has_element?(view, "#flash-error")
+    end
+
+    test "a comment's attached files are shown to staff and to the customer",
+         %{conn: conn, me: me} do
+      ticket = ticket_fixture(me)
+
+      {:ok, comment} =
+        PhoenixKitCustomerSupport.create_comment(ticket.uuid, me.uuid, %{content: "See file"})
+
+      file = file_fixture(me, "screenshot-of-the-error.txt")
+      {:ok, _} = PhoenixKitCustomerSupport.add_attachment_to_comment(comment.uuid, file.uuid)
+
+      for path <- [
+            "/admin/customer-support/tickets/#{ticket.uuid}",
+            "/dashboard/customer-support/tickets/#{ticket.uuid}"
+          ] do
+        {:ok, view, _html} = live(conn, path)
+
+        assert view
+               |> element("[data-comment-attachments='#{comment.uuid}']")
+               |> render() =~ "screenshot-of-the-error.txt"
+      end
+    end
+  end
+
+  describe "admin list" do
+    test "the Unassigned filter leaves assigned tickets out", %{conn: conn, me: me} do
+      free = ticket_fixture(user_fixture())
+      {:ok, taken} = PhoenixKitCustomerSupport.assign_ticket(ticket_fixture(me), me.uuid, me)
+
+      {:ok, _view, html} = live(conn, "/admin/customer-support/tickets?assigned_to=unassigned")
+
+      assert html =~ free.title
+      refute html =~ taken.title
+    end
+
+    test "the total and the pager follow the search", %{conn: conn, me: me} do
+      {:ok, _} = Settings.update_setting("customer_support_per_page", "10")
+      for _ <- 1..11, do: ticket_fixture(me)
+      needle = ticket_fixture(me, %{"title" => "Zebra crossing"})
+
+      {:ok, view, html} = live(conn, "/admin/customer-support/tickets?search=zebra")
+
+      assert html =~ needle.title
+      assert html =~ "1 ticket"
+      refute html =~ "12 tickets"
+      # One page of results: nothing to page through.
+      refute has_element?(view, "[phx-click=change_page]")
+    end
+
+    test "unusable URL params fall back instead of crashing", %{conn: conn, me: me} do
+      ticket = ticket_fixture(me)
+
+      for query <- ["page=abc", "assigned_to=foo", "status[x]=y", "status=nope", "search[a]=b"] do
+        {:ok, _view, html} = live(conn, "/admin/customer-support/tickets?#{query}")
+        assert html =~ ticket.title
+      end
+    end
+  end
+
+  describe "My Tickets" do
+    test "pages through more tickets than fit on one page", %{conn: conn, me: me} do
+      {:ok, _} = Settings.update_setting("customer_support_per_page", "10")
+      titles = for n <- 1..25, do: ticket_fixture(me, %{"title" => "Paged no. #{n} end"}).title
+
+      {:ok, view, html} = live(conn, "/dashboard/customer-support/tickets")
+      assert html =~ "25 tickets"
+
+      view |> element("button[phx-value-page='2']") |> render_click()
+      assert_patch(view, "/dashboard/customer-support/tickets?page=2")
+      page_2 = render(view)
+
+      {:ok, _view, page_3} = live(conn, "/dashboard/customer-support/tickets?page=3")
+
+      # Every ticket is on exactly one page: 10, 10 and 5.
+      shown = for page <- [html, page_2, page_3], do: Enum.filter(titles, &(page =~ &1))
+      assert Enum.map(shown, &length/1) == [10, 10, 5]
+      assert shown |> List.flatten() |> Enum.sort() == Enum.sort(titles)
+    end
+
+    test "the status filter narrows the list", %{conn: conn, me: me} do
+      open = ticket_fixture(me)
+      {:ok, closed} = PhoenixKitCustomerSupport.close_ticket(ticket_fixture(me), me)
+
+      {:ok, view, _html} = live(conn, "/dashboard/customer-support/tickets")
+
+      html =
+        view
+        |> element("form[phx-change=filter]")
+        |> render_change(%{"filters" => %{"status" => "closed"}})
+
+      assert_patch(view, "/dashboard/customer-support/tickets?status=closed")
+
+      assert html =~ closed.title
+      refute html =~ open.title
+    end
+
+    test "a new public comment updates the row's count without crashing",
+         %{conn: conn, me: me} do
+      ticket = ticket_fixture(me)
+      {:ok, view, _html} = live(conn, "/dashboard/customer-support/tickets")
+
+      {:ok, _} =
+        PhoenixKitCustomerSupport.create_comment(ticket.uuid, user_fixture().uuid, %{
+          content: "We are on it"
+        })
+
+      assert render(view) =~ ~r/1\s+comment\b/
+
+      # Whatever else lands on the customer's topic is ignored.
+      Events.broadcast_internal_note_created(%{}, %{ticket | user_uuid: me.uuid})
+      send(view.pid, :something_else)
+      assert render(view) =~ ticket.title
+    end
+
+    test "an unusable page param falls back to the first page", %{conn: conn, me: me} do
+      ticket = ticket_fixture(me)
+      {:ok, _view, html} = live(conn, "/dashboard/customer-support/tickets?page=abc&status[x]=y")
+      assert html =~ ticket.title
+    end
+  end
+
+  describe "new ticket forms" do
+    test "the customer's form stores only the title and the description",
+         %{conn: conn, me: me} do
+      someone = user_fixture()
+      {:ok, view, _html} = live(conn, "/dashboard/customer-support/tickets/new")
+
+      render_submit(view, "save", %{
+        "ticket" => %{
+          "title" => "Crafted",
+          "description" => "With staff-only fields",
+          "assigned_to_uuid" => someone.uuid,
+          "slug" => "billing",
+          "closed_at" => "2020-01-01T00:00:00Z",
+          "resolved_at" => "2020-01-01T00:00:00Z",
+          "metadata" => %{"vip" => "true"}
+        }
+      })
+
+      [ticket] = PhoenixKitCustomerSupport.list_tickets(user_uuid: me.uuid)
+      assert ticket.title == "Crafted"
+      assert ticket.assigned_to_uuid == nil
+      assert ticket.slug == "crafted"
+      assert ticket.closed_at == nil
+      assert ticket.resolved_at == nil
+      assert ticket.metadata in [nil, %{}]
+    end
+
+    test "the staff form has no Priority field and stores only its own fields",
+         %{conn: conn, me: me} do
+      {:ok, view, html} = live(conn, "/admin/customer-support/tickets/new")
+      refute html =~ "ticket[priority]"
+
+      render_submit(view, "save", %{
+        "ticket" => %{
+          "title" => "From staff",
+          "description" => "Filed by hand",
+          "slug" => "chosen",
+          "closed_at" => "2020-01-01T00:00:00Z"
+        }
+      })
+
+      [ticket] = PhoenixKitCustomerSupport.list_tickets(user_uuid: me.uuid)
+      assert ticket.slug == "from-staff"
+      assert ticket.closed_at == nil
+    end
+  end
+
+  describe "edit" do
+    test "an assignee outside the staff list stays selected and survives a save",
+         %{conn: conn} do
+      # No Owner/Admin/SupportAgent role: not among the staff options.
+      assignee = user_fixture()
+
+      {:ok, ticket} =
+        PhoenixKitCustomerSupport.assign_ticket(
+          ticket_fixture(user_fixture()),
+          assignee.uuid,
+          assignee
+        )
+
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}/edit")
+
+      assert has_element?(
+               view,
+               "select[name='ticket[assigned_to_uuid]'] option[value='#{assignee.uuid}'][selected]"
+             )
+
+      # What the browser submits for the untouched form.
+      view
+      |> form("form[phx-submit=save]", %{"ticket" => %{"title" => "Fixed typo"}})
+      |> render_submit()
+
+      saved = Repo.get!(Ticket, ticket.uuid)
+      assert saved.title == "Fixed typo"
+      assert saved.assigned_to_uuid == assignee.uuid
+    end
+  end
+end

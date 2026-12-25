@@ -1,7 +1,7 @@
 defmodule PhoenixKitCustomerSupport.Test.Router do
   @moduledoc """
-  Minimal router for the LiveView tests: the admin ticket list and settings
-  pages, and the two public paths
+  Minimal router for the LiveView tests: the admin ticket and settings
+  pages, the customer's own ticket pages, and the two public paths
   `PhoenixKitCustomerSupport.Paths` builds (bare — the test helper pins the
   URL prefix to `"/"` and never enables Languages). What `Routes.generate/1`
   emits into a host is pinned separately in `routes_test.exs`.
@@ -34,8 +34,15 @@ defmodule PhoenixKitCustomerSupport.Test.Router do
       layout: {PhoenixKitCustomerSupport.Test.Layouts, :app},
       on_mount: PhoenixKitCustomerSupport.Test.Scope do
       live("/admin/customer-support/tickets", List, :index, as: :admin_tickets)
+      live("/admin/customer-support/tickets/new", New, :new, as: :admin_ticket_new)
       live("/admin/customer-support/tickets/:id", Details, :show, as: :admin_ticket)
+      live("/admin/customer-support/tickets/:id/edit", Edit, :edit, as: :admin_ticket_edit)
       live("/admin/settings/customer-support", Settings, :index, as: :admin_settings)
+
+      # The customer's own pages (the host mounts them under its dashboard).
+      live("/dashboard/customer-support/tickets", UserList, :index, as: :user_tickets)
+      live("/dashboard/customer-support/tickets/new", UserNew, :new, as: :user_ticket_new)
+      live("/dashboard/customer-support/tickets/:id", UserDetails, :show, as: :user_ticket)
     end
   end
 end

@@ -12,10 +12,14 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
   """
   use PhoenixKitWeb, :live_view
 
+  import PhoenixKitCustomerSupport.Web.CommentAttachments
+
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitCustomerSupport
   alias PhoenixKitCustomerSupport.Uploads
+
+  @max_comment_files 3
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -68,7 +72,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
   defp maybe_allow_comment_upload(socket, true) do
     allow_upload(socket, :comment_attachments,
       accept: ~w(.jpg .jpeg .png .gif .webp .pdf .doc .docx .txt),
-      max_entries: 3,
+      max_entries: @max_comment_files,
       max_file_size: 10_000_000,
       auto_upload: true,
       progress: &handle_comment_upload_progress/3
@@ -78,10 +82,23 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
   defp maybe_allow_comment_upload(socket, false), do: socket
 
   defp handle_comment_upload_progress(:comment_attachments, entry, socket) do
-    if entry.done? do
-      {:noreply, consume_done_comment_entry(socket, entry)}
-    else
-      {:noreply, socket}
+    cond do
+      not entry.done? ->
+        {:noreply, socket}
+
+      # `max_entries` counts only the entries still in the upload, and a
+      # consumed one leaves it: the files already stored count here.
+      length(socket.assigns.pending_comment_file_uuids) >= @max_comment_files ->
+        {:noreply,
+         socket
+         |> cancel_upload(:comment_attachments, entry.ref)
+         |> assign(
+           :upload_errors,
+           Enum.uniq(socket.assigns.upload_errors ++ [gettext("Too many files")])
+         )}
+
+      true ->
+        {:noreply, consume_done_comment_entry(socket, entry)}
     end
   end
 
@@ -122,7 +139,9 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
       # Files are already consumed via the progress callback; clear errored
       # entries so they don't linger in the upload UI on next render.
       socket = maybe_cancel_errored(socket)
-      pending_file_uuids = socket.assigns.pending_comment_file_uuids
+
+      pending_file_uuids =
+        Enum.take(socket.assigns.pending_comment_file_uuids, @max_comment_files)
 
       # Users can only add public comments (is_internal is always false)
       case PhoenixKitCustomerSupport.create_comment(ticket.uuid, current_user.uuid, %{
@@ -178,7 +197,11 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
   defp load_public_comments(socket) do
     ticket = socket.assigns.ticket
     # Only load public comments - exclude internal notes
-    comments = PhoenixKitCustomerSupport.list_public_comments(ticket.uuid, preload: [:user])
+    comments =
+      PhoenixKitCustomerSupport.list_public_comments(ticket.uuid,
+        preload: [:user, attachments: :file]
+      )
+
     assign(socket, :comments, comments)
   end
 

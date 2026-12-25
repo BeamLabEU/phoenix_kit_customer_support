@@ -168,6 +168,7 @@
                     </button>
                   </div>
                   <div class="mt-2 whitespace-pre-wrap">{comment.content}</div>
+                  <.comment_attachments comment={comment} />
                 </div>
               <% end %>
             <% end %>
@@ -271,6 +272,7 @@
                       </button>
                     </div>
                     <div class="mt-2 whitespace-pre-wrap">{note.content}</div>
+                    <.comment_attachments comment={note} />
                   </div>
                 <% end %>
               <% end %>

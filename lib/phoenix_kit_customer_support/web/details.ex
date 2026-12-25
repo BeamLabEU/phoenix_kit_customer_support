@@ -13,6 +13,7 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
 
   use PhoenixKitWeb, :live_view
 
+  import PhoenixKitCustomerSupport.Web.CommentAttachments
   import PhoenixKitCustomerSupport.Web.ModuleGettext
 
   require Logger
@@ -187,7 +188,9 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
 
   @impl true
   def handle_event("delete_comment", %{"uuid" => comment_uuid}, socket) do
-    case PhoenixKitCustomerSupport.get_comment!(comment_uuid) do
+    # Looked up within this ticket: a row another staff member already
+    # deleted, or an id from another ticket, is "not found", not a crash.
+    case PhoenixKitCustomerSupport.get_ticket_comment(socket.assigns.ticket.uuid, comment_uuid) do
       nil ->
         {:noreply, put_flash(socket, :error, cs_gettext("Comment not found"))}
 
@@ -218,11 +221,19 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
 
   @impl true
   def handle_event("remove_attachment", %{"uuid" => attachment_uuid}, socket) do
-    case PhoenixKitCustomerSupport.remove_attachment(attachment_uuid) do
+    case PhoenixKitCustomerSupport.remove_attachment(attachment_uuid,
+           ticket_uuid: socket.assigns.ticket.uuid
+         ) do
       {:ok, _} ->
         {:noreply,
          socket
          |> put_flash(:info, cs_gettext("Attachment removed"))
+         |> load_attachments()}
+
+      {:error, :not_found} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, cs_gettext("Attachment not found"))
          |> load_attachments()}
 
       {:error, _} ->
@@ -234,7 +245,17 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
   def handle_info({:media_selected, file_uuids}, socket) do
     ticket = socket.assigns.ticket
 
-    Enum.each(file_uuids, fn file_uuid ->
+    # The selector opens with the attached files ticked and returns the whole
+    # selection: attach only what is new (read fresh, another staff member
+    # may have attached some meanwhile).
+    attached =
+      ticket.uuid
+      |> PhoenixKitCustomerSupport.list_ticket_attachments(preload: [])
+      |> MapSet.new(& &1.file_uuid)
+
+    new_file_uuids = file_uuids |> Enum.uniq() |> Enum.reject(&MapSet.member?(attached, &1))
+
+    Enum.each(new_file_uuids, fn file_uuid ->
       PhoenixKitCustomerSupport.add_attachment_to_ticket(ticket.uuid, file_uuid)
     end)
 
@@ -243,7 +264,7 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
      |> assign(:show_media_selector, false)
      |> put_flash(
        :info,
-       cs_ngettext("%{count} file attached", "%{count} files attached", length(file_uuids))
+       cs_ngettext("%{count} file attached", "%{count} files attached", length(new_file_uuids))
      )
      |> load_attachments()}
   end
@@ -328,9 +349,13 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
 
     comments =
       if socket.assigns.can_view_internal do
-        PhoenixKitCustomerSupport.list_all_comments(ticket.uuid, preload: [:user])
+        PhoenixKitCustomerSupport.list_all_comments(ticket.uuid,
+          preload: [:user, attachments: :file]
+        )
       else
-        PhoenixKitCustomerSupport.list_public_comments(ticket.uuid, preload: [:user])
+        PhoenixKitCustomerSupport.list_public_comments(ticket.uuid,
+          preload: [:user, attachments: :file]
+        )
       end
 
     public_comments = Enum.filter(comments, &(!&1.is_internal))

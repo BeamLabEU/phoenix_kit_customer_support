@@ -9,6 +9,7 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
   alias PhoenixKit.Settings
   alias PhoenixKitCustomerSupport
   alias PhoenixKitCustomerSupport.UnconfirmedRequests
+  alias PhoenixKitWeb.Actor
 
   @per_page_choices ~w(10 20 50 100)
 
@@ -85,7 +86,12 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
       when is_binary(value) do
     with {days, ""} <- Integer.parse(value),
          true <- days in UnconfirmedRequests.day_choices(),
-         {:ok, _} <- Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), value) do
+         {:ok, _} <-
+           Settings.update_setting(
+             UnconfirmedRequests.cleanup_days_key(),
+             value,
+             history_opts(socket)
+           ) do
       {:noreply,
        socket
        |> put_flash(:info, gettext("Cleanup period updated"))
@@ -98,7 +104,7 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
   @impl true
   def handle_event("update_per_page", %{"per_page" => value}, socket)
       when value in @per_page_choices do
-    case Settings.update_setting("customer_support_per_page", value) do
+    case Settings.update_setting("customer_support_per_page", value, history_opts(socket)) do
       {:ok, _} ->
         {:noreply,
          socket
@@ -121,7 +127,7 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
     current_value = Map.get(socket.assigns, assign_key)
     new_value = !current_value
 
-    case Settings.update_setting(key, to_string(new_value)) do
+    case Settings.update_setting(key, to_string(new_value), history_opts(socket)) do
       {:ok, _} ->
         {:noreply,
          socket
@@ -132,6 +138,10 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
         {:noreply, put_flash(socket, :error, gettext("Failed to update setting"))}
     end
   end
+
+  # Who changed the setting, for core's settings history: without it the
+  # entry reads as a `system` change by nobody.
+  defp history_opts(socket), do: [actor_uuid: Actor.uuid(socket), source: "settings"]
 
   # One whole sentence per state, so each translates as a unit.
   defp internal_notes_message(true), do: gettext("Internal notes turned on")

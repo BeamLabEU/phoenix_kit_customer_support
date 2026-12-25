@@ -35,6 +35,7 @@ defmodule PhoenixKitCustomerSupport.Web.List do
   alias PhoenixKitCustomerSupport.Events
   alias PhoenixKitCustomerSupport.GuestRequests
   alias PhoenixKitCustomerSupport.UnconfirmedRequests
+  alias PhoenixKitCustomerSupport.Web.ListParams
   alias PhoenixKitWeb.Actor
 
   @impl true
@@ -155,8 +156,7 @@ defmodule PhoenixKitCustomerSupport.Web.List do
 
   @impl true
   def handle_event("change_page", %{"page" => page}, socket) do
-    page = String.to_integer(page)
-    params = socket |> build_current_params() |> Map.put("page", page)
+    params = socket |> build_current_params() |> Map.put("page", ListParams.page(page))
 
     {:noreply, push_patch(socket, to: filter_url(params))}
   end
@@ -290,10 +290,10 @@ defmodule PhoenixKitCustomerSupport.Web.List do
   end
 
   defp apply_params(socket, params) do
-    page = params |> Map.get("page", "1") |> String.to_integer() |> max(1)
-    status = Map.get(params, "status")
-    assigned_to = Map.get(params, "assigned_to")
-    search = Map.get(params, "search")
+    page = ListParams.page(Map.get(params, "page"))
+    status = ListParams.status(Map.get(params, "status"))
+    assigned_to = ListParams.assigned_to(Map.get(params, "assigned_to"))
+    search = ListParams.search(Map.get(params, "search"))
     view = if Map.get(params, "view") == "unconfirmed", do: "unconfirmed"
 
     socket
@@ -326,7 +326,9 @@ defmodule PhoenixKitCustomerSupport.Web.List do
     opts = build_query_opts(socket)
     tickets = PhoenixKitCustomerSupport.list_tickets(opts)
 
-    total_count = count_filtered_tickets(socket)
+    # Counted with the same filters as the rows, so the total and the pager
+    # follow the search and the assignee filter too.
+    total_count = PhoenixKitCustomerSupport.count_tickets(opts)
     total_pages = max(1, ceil(total_count / socket.assigns.per_page))
 
     socket
@@ -354,7 +356,7 @@ defmodule PhoenixKitCustomerSupport.Web.List do
           opts
 
         "unassigned" ->
-          Keyword.put(opts, :assigned_to_uuid, nil)
+          Keyword.put(opts, :assigned_to_uuid, :unassigned)
 
         handler_uuid ->
           Keyword.put(opts, :assigned_to_uuid, handler_uuid)
@@ -364,20 +366,6 @@ defmodule PhoenixKitCustomerSupport.Web.List do
       nil -> opts
       "" -> opts
       search -> Keyword.put(opts, :search, search)
-    end
-  end
-
-  defp count_filtered_tickets(socket) do
-    # For simplicity, count based on status filter only
-    case socket.assigns.status_filter do
-      nil ->
-        PhoenixKitCustomerSupport.get_stats().total
-
-      status when status in ~w(open in_progress resolved closed unassigned) ->
-        Map.get(PhoenixKitCustomerSupport.get_stats(), String.to_existing_atom(status), 0)
-
-      _invalid ->
-        0
     end
   end
 

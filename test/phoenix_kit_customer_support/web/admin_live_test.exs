@@ -40,12 +40,36 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
     ticket
   end
 
+  defp account_ticket(user) do
+    {:ok, ticket} =
+      PhoenixKitCustomerSupport.create_ticket(user.uuid, %{
+        "title" => "Account ticket #{System.unique_integer([:positive])}",
+        "description" => "From an account"
+      })
+
+    ticket
+  end
+
+  # The badge's exact number (`has_element?/3`'s text filter is a substring
+  # match: "1" would also accept 10 or 21).
+  defp unconfirmed_count(view) do
+    [_, count] =
+      Regex.run(~r/>\s*(\d+)\s*</, view |> element("#unconfirmed-count") |> render())
+
+    String.to_integer(count)
+  end
+
+  defp occurrences(html, text), do: length(String.split(html, text)) - 1
+
   describe "unconfirmed view" do
-    test "is kept apart from the normal list and shows a count", %{conn: conn} do
+    test "is kept apart from the normal list and shows a count", %{conn: conn, staff: staff} do
       ticket = guest_request()
+      # Neither of these counts as unconfirmed.
+      {:ok, _confirmed} = GuestRequests.verify(guest_request())
+      _account = account_ticket(staff)
 
       {:ok, view, _html} = live(conn, "/admin/customer-support/tickets")
-      assert has_element?(view, "#unconfirmed-count", "1")
+      assert unconfirmed_count(view) == 1
       refute render(view) =~ ticket.title
 
       {:ok, view, _html} = live(conn, "/admin/customer-support/tickets?view=unconfirmed")
@@ -64,7 +88,7 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
 
       assert %DateTime{} = Repo.get!(Ticket, ticket.uuid).guest_verified_at
       refute has_element?(view, "#confirm-unconfirmed-#{ticket.uuid}")
-      assert has_element?(view, "#unconfirmed-count", "0")
+      assert unconfirmed_count(view) == 0
 
       assert Repo.exists?(
                from(e in PhoenixKit.Activity.Entry,
@@ -96,7 +120,7 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
 
       view |> element("#delete-unconfirmed-#{last.uuid}") |> render_click()
 
-      assert has_element?(view, "#unconfirmed-count", "10")
+      assert unconfirmed_count(view) == 10
       assert render(view) =~ hd(rest).title
 
       {:ok, _} = Settings.update_setting("customer_support_per_page", "20")
@@ -107,11 +131,14 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       ticket = guest_request()
       {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
       assert has_element?(view, "#ticket-guest", "email not confirmed")
+      # A public reply on it is not mailed, and the page says so.
+      assert has_element?(view, "#unconfirmed-reply-notice")
 
       {:ok, _} = UnconfirmedRequests.confirm(ticket)
 
       assert has_element?(view, "#ticket-guest", "email confirmed")
       refute has_element?(view, "#ticket-guest", "email not confirmed")
+      refute has_element?(view, "#unconfirmed-reply-notice")
       {:ok, _} = Settings.update_boolean_setting("customer_support_attachments_enabled", true)
     end
 
@@ -124,14 +151,137 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       refute Repo.get(Ticket, ticket.uuid)
       refute has_element?(view, "#delete-unconfirmed-#{ticket.uuid}")
     end
+
+    test "a crafted event cannot delete or confirm anything else", %{conn: conn, staff: staff} do
+      account = account_ticket(staff)
+      {:ok, confirmed} = GuestRequests.verify(guest_request())
+      verified_at = confirmed.guest_verified_at
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets?view=unconfirmed")
+
+      for uuid <- [account.uuid, confirmed.uuid, "not-a-uuid"],
+          event <- ["delete_unconfirmed", "confirm_unconfirmed"] do
+        render_hook(view, event, %{"uuid" => uuid})
+        assert has_element?(view, "#flash-error", "This request is no longer unconfirmed.")
+      end
+
+      assert %Ticket{guest_verified_at: nil} = Repo.get!(Ticket, account.uuid)
+      assert %Ticket{guest_verified_at: ^verified_at} = Repo.get!(Ticket, confirmed.uuid)
+    end
+
+    test "searching and clearing the search stay in the view", %{conn: conn} do
+      wanted = guest_request()
+      other = guest_request()
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets?view=unconfirmed")
+
+      view
+      |> form("#ticket-filters", %{"search" => %{"query" => wanted.guest_email}})
+      |> render_change()
+
+      assert assert_patch(view) =~ "view=unconfirmed"
+      assert has_element?(view, "#confirm-unconfirmed-#{wanted.uuid}")
+      refute has_element?(view, "#confirm-unconfirmed-#{other.uuid}")
+
+      view |> element("button[phx-click='clear_filters']") |> render_click()
+
+      assert assert_patch(view) =~ "view=unconfirmed"
+      assert has_element?(view, "#confirm-unconfirmed-#{wanted.uuid}")
+      assert has_element?(view, "#confirm-unconfirmed-#{other.uuid}")
+    end
+  end
+
+  describe "live updates" do
+    test "the unconfirmed view drops a request its guest confirms", %{conn: conn} do
+      ticket = guest_request()
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets?view=unconfirmed")
+      assert has_element?(view, "#confirm-unconfirmed-#{ticket.uuid}")
+
+      {:ok, _} = GuestRequests.verify(ticket)
+
+      refute has_element?(view, "#confirm-unconfirmed-#{ticket.uuid}")
+      assert unconfirmed_count(view) == 0
+    end
+
+    test "the unconfirmed view re-reads its rows on any ticket event", %{conn: conn} do
+      updated = guest_request()
+      status_changed = guest_request()
+      assigned = guest_request()
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets?view=unconfirmed")
+
+      # Each row stops being unconfirmed behind the page's back; the event
+      # that follows must take it out of the view.
+      leave = fn ticket ->
+        now = DateTime.utc_now() |> DateTime.truncate(:second)
+
+        Repo.update_all(from(t in Ticket, where: t.uuid == ^ticket.uuid),
+          set: [guest_verified_at: now]
+        )
+      end
+
+      leave.(updated)
+      send(view.pid, {:ticket_updated, updated})
+      refute has_element?(view, "#confirm-unconfirmed-#{updated.uuid}")
+
+      leave.(status_changed)
+      send(view.pid, {:ticket_status_changed, status_changed, "open", "in_progress"})
+      refute has_element?(view, "#confirm-unconfirmed-#{status_changed.uuid}")
+
+      leave.(assigned)
+      send(view.pid, {:ticket_assigned, assigned, nil, nil})
+      refute has_element?(view, "#confirm-unconfirmed-#{assigned.uuid}")
+      assert unconfirmed_count(view) == 0
+    end
+
+    test "the normal list takes in a confirmed request once and updates the count",
+         %{conn: conn} do
+      ticket = guest_request()
+      {:ok, view, html} = live(conn, "/admin/customer-support/tickets")
+      refute html =~ ticket.title
+      assert unconfirmed_count(view) == 1
+
+      {:ok, confirmed} = UnconfirmedRequests.confirm(ticket)
+
+      html = render(view)
+      shown = occurrences(html, ticket.title)
+      assert shown > 0
+      assert unconfirmed_count(view) == 0
+
+      # The same announcement again (the guest's link opened too) must not
+      # list the ticket twice.
+      send(view.pid, {:ticket_created, confirmed})
+      assert occurrences(render(view), ticket.title) == shown
+    end
+  end
+
+  describe "details" do
+    test "a status change flashes the status by its label", %{conn: conn, staff: staff} do
+      {:ok, _} = Settings.update_boolean_setting("customer_support_attachments_enabled", false)
+      ticket = account_ticket(staff)
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
+      refute has_element?(view, "#unconfirmed-reply-notice")
+
+      view |> element("button[phx-value-status='in_progress']") |> render_click()
+
+      assert has_element?(view, "#flash-info", "Status updated to In Progress")
+      {:ok, _} = Settings.update_boolean_setting("customer_support_attachments_enabled", true)
+    end
   end
 
   describe "settings" do
     test "a per-page value the page does not offer is not stored", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
-      render_hook(view, "update_per_page", %{"per_page" => "abc"})
-      assert Settings.get_setting("customer_support_per_page", "20") == "20"
-      assert has_element?(view, "#flash-error")
+
+      # "0" would divide by zero in the list, and the last is not a string.
+      for value <- ["abc", "0", "-5", "7", 50] do
+        render_hook(view, "update_per_page", %{"per_page" => value})
+        assert Settings.get_setting("customer_support_per_page", "20") == "20"
+        assert has_element?(view, "#flash-error")
+      end
+
+      render_hook(view, "update_per_page", %{"per_page" => "50"})
+      assert Settings.get_setting("customer_support_per_page", "20") == "50"
+      assert has_element?(view, "#flash-info")
+
+      {:ok, _} = Settings.update_setting("customer_support_per_page", "20")
     end
 
     test "the anonymous-requests toggle flashes a whole translated sentence", %{conn: conn} do
@@ -146,7 +296,8 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       assert has_element?(view, "#flash-info", "Requests without an account turned off")
     end
 
-    test "the cleanup is off by default; turning it on offers the period", %{conn: conn} do
+    test "the cleanup is off by default; turning it on offers the period",
+         %{conn: conn, staff: staff} do
       {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
       refute has_element?(view, "#toggle-unconfirmed-cleanup[checked]")
       refute has_element?(view, "#unconfirmed-cleanup-days-form")
@@ -154,12 +305,33 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       view |> element("#toggle-unconfirmed-cleanup") |> render_click()
       assert UnconfirmedRequests.cleanup_enabled?()
       assert has_element?(view, "#unconfirmed-cleanup-days-form")
+      assert UnconfirmedRequests.cleanup_days() == 90
+      assert has_element?(view, "#unconfirmed-cleanup-days option[value='90'][selected]")
 
       view
       |> element("#unconfirmed-cleanup-days-form")
       |> render_change(%{"cleanup_days" => "180"})
 
       assert UnconfirmedRequests.cleanup_days() == 180
+
+      # Both changes are in the settings history under the staff member's name.
+      changes =
+        Repo.all(
+          from(e in PhoenixKit.Activity.Entry,
+            where: e.action == "setting.changed" and e.actor_uuid == ^staff.uuid
+          )
+        )
+
+      for key <- [
+            UnconfirmedRequests.cleanup_enabled_key(),
+            UnconfirmedRequests.cleanup_days_key()
+          ] do
+        assert Enum.any?(
+                 changes,
+                 &(&1.metadata["key"] == key and &1.metadata["source"] == "settings")
+               ),
+               "no settings-history entry by the staff member for #{key}"
+      end
 
       # Refused: not one of the offered periods.
       view

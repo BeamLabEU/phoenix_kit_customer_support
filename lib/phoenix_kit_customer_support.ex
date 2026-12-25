@@ -148,12 +148,11 @@ defmodule PhoenixKitCustomerSupport do
   def get_config do
     %{
       enabled: enabled?(),
-      total_tickets: count_tickets(),
+      total_tickets: count_all_tickets(),
       open_tickets: count_tickets_by_status("open"),
       in_progress_tickets: count_tickets_by_status("in_progress"),
       resolved_tickets: count_tickets_by_status("resolved"),
       closed_tickets: count_tickets_by_status("closed"),
-      comments_enabled: Settings.get_boolean_setting("customer_support_comments_enabled", true),
       internal_notes_enabled:
         Settings.get_boolean_setting("customer_support_internal_notes_enabled", true),
       attachments_enabled:
@@ -175,7 +174,7 @@ defmodule PhoenixKitCustomerSupport do
     ]
   end
 
-  defp count_tickets do
+  defp count_all_tickets do
     Ticket |> exclude_unverified_guests() |> repo().aggregate(:count, :uuid)
   rescue
     _ -> 0
@@ -338,6 +337,7 @@ defmodule PhoenixKitCustomerSupport do
   defp create_ticket_with_uuid(user_uuid, attrs) do
     attrs =
       attrs
+      |> ensure_string_keys()
       |> Map.put("user_uuid", user_uuid)
       |> Map.put("status", "open")
 
@@ -377,6 +377,10 @@ defmodule PhoenixKitCustomerSupport do
     |> repo().update()
     |> case do
       {:ok, updated_ticket} ->
+        # Changing `assigned_to_uuid` makes Ecto reset a loaded `assigned_to`
+        # to NotLoaded, and the pages that receive the broadcast read
+        # `ticket.user` / `ticket.assigned_to`: reload both.
+        updated_ticket = repo().preload(updated_ticket, [:user, :assigned_to], force: true)
         Events.broadcast_ticket_updated(updated_ticket)
         {:ok, updated_ticket}
 
@@ -473,7 +477,8 @@ defmodule PhoenixKitCustomerSupport do
 
   - `opts` - Options
     - `:user_uuid` - Filter by customer (ticket creator)
-    - `:assigned_to_uuid` - Filter by assigned handler
+    - `:assigned_to_uuid` - Filter by assigned handler; `:unassigned` for
+      tickets nobody is assigned to (`nil` means "no filter")
     - `:status` - Filter by status (open/in_progress/resolved/closed)
     - `:search` - Search in title and description
     - `:page` - Page number (default: 1)
@@ -488,40 +493,58 @@ defmodule PhoenixKitCustomerSupport do
       iex> list_tickets()
       [%Ticket{}, ...]
 
-      iex> list_tickets(status: "open", assigned_to_uuid: nil)
+      iex> list_tickets(status: "open", assigned_to_uuid: :unassigned)
       [%Ticket{}, ...]
   """
   def list_tickets(opts \\ []) do
-    user_uuid = Keyword.get(opts, :user_uuid)
-    assigned_to_uuid = Keyword.get(opts, :assigned_to_uuid)
-    status = Keyword.get(opts, :status)
-    search = Keyword.get(opts, :search)
     preloads = Keyword.get(opts, :preload, [])
     page = Keyword.get(opts, :page, 1)
     per_page = Keyword.get(opts, :per_page, 20)
 
-    Ticket
-    |> maybe_filter_by_user(user_uuid)
-    |> maybe_filter_by_assigned_to(assigned_to_uuid)
-    |> maybe_filter_by_status(status)
-    |> maybe_search_tickets(search)
-    |> then(fn query ->
-      if Keyword.get(opts, :include_unverified_guests, false),
-        do: query,
-        else: exclude_unverified_guests(query)
-    end)
-    |> order_by([t], desc: t.inserted_at)
+    opts
+    |> filtered_tickets_query()
+    # `inserted_at` has second precision: the uuid breaks ties, so tickets
+    # created in the same second keep one order from page to page.
+    |> order_by([t], desc: t.inserted_at, desc: t.uuid)
     |> paginate(page, per_page)
     |> repo().all()
     |> repo().preload(preloads)
   end
 
   @doc """
+  Counts the tickets `list_tickets/1` would return over all pages: the same
+  `:user_uuid`, `:assigned_to_uuid`, `:status`, `:search` and
+  `:include_unverified_guests` filters; paging and preload options are ignored.
+
+  ## Examples
+
+      iex> count_tickets(status: "open", search: "refund")
+      3
+  """
+  def count_tickets(opts \\ []) do
+    opts
+    |> filtered_tickets_query()
+    |> repo().aggregate(:count, :uuid)
+  end
+
+  defp filtered_tickets_query(opts) do
+    Ticket
+    |> maybe_filter_by_user(Keyword.get(opts, :user_uuid))
+    |> maybe_filter_by_assigned_to(Keyword.get(opts, :assigned_to_uuid))
+    |> maybe_filter_by_status(Keyword.get(opts, :status))
+    |> maybe_search_tickets(Keyword.get(opts, :search))
+    |> then(fn query ->
+      if Keyword.get(opts, :include_unverified_guests, false),
+        do: query,
+        else: exclude_unverified_guests(query)
+    end)
+  end
+
+  @doc """
   Lists unassigned tickets (where assigned_to_uuid is nil).
   """
   def list_unassigned_tickets(opts \\ []) do
-    opts = Keyword.put(opts, :assigned_to_uuid, nil)
-    list_tickets(opts)
+    list_tickets(Keyword.put(opts, :assigned_to_uuid, :unassigned))
   end
 
   @doc """
@@ -869,6 +892,19 @@ defmodule PhoenixKitCustomerSupport do
   end
 
   @doc """
+  Gets a comment of the given ticket. Returns nil when there is no such
+  comment, when it belongs to another ticket, or when the id is not a UUID.
+  """
+  def get_ticket_comment(ticket_uuid, comment_uuid) do
+    with {:ok, ticket_uuid} <- Ecto.UUID.cast(ticket_uuid),
+         {:ok, comment_uuid} <- Ecto.UUID.cast(comment_uuid) do
+      repo().get_by(TicketComment, uuid: comment_uuid, ticket_uuid: ticket_uuid)
+    else
+      _ -> nil
+    end
+  end
+
+  @doc """
   Lists public comments for a ticket (excludes internal notes).
   """
   def list_public_comments(ticket_uuid, opts \\ []) do
@@ -990,12 +1026,26 @@ defmodule PhoenixKitCustomerSupport do
   end
 
   @doc """
-  Removes an attachment.
+  Removes an attachment. Returns `{:error, :not_found}` when it is already
+  gone or the id is not a UUID.
+
+  ## Options
+
+    * `:ticket_uuid` - remove it only if it is attached to this ticket
+      (directly, not through a comment)
   """
-  def remove_attachment(attachment_uuid) do
-    attachment = repo().get!(TicketAttachment, attachment_uuid)
-    repo().delete(attachment)
+  def remove_attachment(attachment_uuid, opts \\ []) do
+    with {:ok, uuid} <- Ecto.UUID.cast(attachment_uuid),
+         %TicketAttachment{} = attachment <- repo().get(TicketAttachment, uuid),
+         true <- attachment_of_ticket?(attachment, Keyword.get(opts, :ticket_uuid)) do
+      repo().delete(attachment)
+    else
+      _ -> {:error, :not_found}
+    end
   end
+
+  defp attachment_of_ticket?(_attachment, nil), do: true
+  defp attachment_of_ticket?(attachment, ticket_uuid), do: attachment.ticket_uuid == ticket_uuid
 
   @doc """
   Lists attachments for a ticket.
@@ -1070,7 +1120,7 @@ defmodule PhoenixKitCustomerSupport do
   """
   def get_stats do
     %{
-      total: count_tickets(),
+      total: count_all_tickets(),
       open: count_tickets_by_status("open"),
       in_progress: count_tickets_by_status("in_progress"),
       resolved: count_tickets_by_status("resolved"),

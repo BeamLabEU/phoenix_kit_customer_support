@@ -45,12 +45,13 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
     ticket
   end
 
+  # The rows written after creation (creation's own "open" row has no reason).
   defp history(ticket) do
     import Ecto.Query
 
     Repo.all(
       from(h in PhoenixKitCustomerSupport.TicketStatusHistory,
-        where: h.ticket_uuid == ^ticket.uuid,
+        where: h.ticket_uuid == ^ticket.uuid and not is_nil(h.reason),
         order_by: [asc: h.inserted_at]
       )
     )

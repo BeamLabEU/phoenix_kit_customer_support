@@ -49,38 +49,35 @@ msgid "Total"
 msgstr "Всего"
 
 #: lib/phoenix_kit_customer_support.ex:172
-#: lib/phoenix_kit_customer_support/web/details.ex:334
-#: lib/phoenix_kit_customer_support/web/details.html.heex:315
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:138
 #: lib/phoenix_kit_customer_support/web/list.html.heex:37
 #: lib/phoenix_kit_customer_support/web/list.html.heex:178
 #: lib/phoenix_kit_customer_support/web/list.html.heex:209
-#: lib/phoenix_kit_customer_support/web/list.html.heex:346
+#: lib/phoenix_kit_customer_support/web/list.html.heex:351
 #: lib/phoenix_kit_customer_support/web/settings.html.heex:22
 #, elixir-autogen, elixir-format
 msgid "Open"
 msgstr "Открытые"
 
 #: lib/phoenix_kit_customer_support.ex:173
-#: lib/phoenix_kit_customer_support/web/details.ex:335
-#: lib/phoenix_kit_customer_support/web/details.html.heex:318
+#: lib/phoenix_kit_customer_support/web/details.ex:353
+#: lib/phoenix_kit_customer_support/web/details.html.heex:320
 #: lib/phoenix_kit_customer_support/web/guest_ticket.ex:139
 #: lib/phoenix_kit_customer_support/web/list.html.heex:50
 #: lib/phoenix_kit_customer_support/web/list.html.heex:180
 #: lib/phoenix_kit_customer_support/web/list.html.heex:212
-#: lib/phoenix_kit_customer_support/web/list.html.heex:349
+#: lib/phoenix_kit_customer_support/web/list.html.heex:354
 #: lib/phoenix_kit_customer_support/web/settings.html.heex:26
 #, elixir-autogen, elixir-format
 msgid "In Progress"
 msgstr "В работе"
 
-#: lib/phoenix_kit_customer_support/web/details.ex:336
-#: lib/phoenix_kit_customer_support/web/details.html.heex:322
+#: lib/phoenix_kit_customer_support/web/details.ex:354
+#: lib/phoenix_kit_customer_support/web/details.html.heex:324
 #: lib/phoenix_kit_customer_support/web/guest_ticket.ex:140
 #: lib/phoenix_kit_customer_support/web/list.html.heex:63
 #: lib/phoenix_kit_customer_support/web/list.html.heex:183
 #: lib/phoenix_kit_customer_support/web/list.html.heex:216
-#: lib/phoenix_kit_customer_support/web/list.html.heex:353
+#: lib/phoenix_kit_customer_support/web/list.html.heex:358
 #: lib/phoenix_kit_customer_support/web/settings.html.heex:30
 #, elixir-autogen, elixir-format
 msgid "Resolved"
@@ -136,19 +133,19 @@ msgstr "Разрешить повторное открытие тикетов"
 msgid "Allow resolved or closed tickets to be reopened"
 msgstr "Разрешить повторное открытие решённых или закрытых тикетов"
 
-#: lib/phoenix_kit_customer_support/web/details.ex:337
+#: lib/phoenix_kit_customer_support/web/details.ex:355
 #: lib/phoenix_kit_customer_support/web/guest_ticket.ex:141
 #, elixir-autogen, elixir-format
 msgid "Closed"
 msgstr "Закрыт"
 
 #: lib/phoenix_kit_customer_support/web/guest_new.ex:23
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:101
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:102
 #, elixir-autogen, elixir-format
 msgid "Contact support"
 msgstr "Связаться с поддержкой"
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:185
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:187
 #, elixir-autogen, elixir-format
 msgid "Email me my links"
 msgstr "Отправить мне ссылки"
@@ -184,12 +181,12 @@ msgstr "Здравствуйте!"
 msgid "Here are the links to your open support requests:"
 msgstr "Вот ссылки на ваши открытые обращения:"
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:139
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:140
 #, elixir-autogen, elixir-format
 msgid "How can we help?"
 msgstr "Чем мы можем помочь?"
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:165
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:167
 #, elixir-autogen, elixir-format
 msgid "If we have open requests for that address, we have emailed fresh links to it."
 msgstr "Если для этого адреса есть открытые обращения, мы отправили на него новые ссылки."
@@ -204,7 +201,7 @@ msgstr "Если вы не запрашивали эти ссылки, прос�
 msgid "If you did not send this request, you can ignore this email."
 msgstr "Если вы не отправляли это обращение, просто проигнорируйте это письмо."
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:146
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:147
 #, elixir-autogen, elixir-format
 msgid "Leave this field empty"
 msgstr "Оставьте это поле пустым"
@@ -214,7 +211,7 @@ msgstr "Оставьте это поле пустым"
 msgid "Links to your support requests"
 msgstr "Ссылки на ваши обращения"
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:163
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:165
 #, elixir-autogen, elixir-format
 msgid "Lost your link?"
 msgstr "Потеряли ссылку?"
@@ -234,24 +231,24 @@ msgstr "Сначала напишите ответ."
 msgid "Send reply"
 msgstr "Отправить ответ"
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:157
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:158
 #, elixir-autogen, elixir-format
 msgid "Send request"
 msgstr "Отправить обращение"
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:156
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:157
 #: lib/phoenix_kit_customer_support/web/guest_ticket.ex:205
 #, elixir-autogen, elixir-format
 msgid "Sending…"
 msgstr "Отправка…"
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:136
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:137
 #, elixir-autogen, elixir-format
 msgid "Subject"
 msgstr "Тема"
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:85
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:115
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:86
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:116
 #: lib/phoenix_kit_customer_support/web/guest_ticket.ex:157
 #, elixir-autogen, elixir-format
 msgid "Support requests without an account are not available."
@@ -262,7 +259,7 @@ msgstr "Обращения без учётной записи недоступн
 msgid "Support team"
 msgstr "Служба поддержки"
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:121
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:122
 #, elixir-autogen, elixir-format
 msgid "Thank you. We have sent you an email with a link to your request. Open it to confirm your address; then you can follow the request and reply."
 msgstr "Спасибо! Мы отправили вам письмо со ссылкой на обращение. Откройте её, чтобы подтвердить адрес; после этого вы сможете следить за обращением и отвечать."
@@ -290,13 +287,13 @@ msgstr "Срок действия ссылки истёк."
 msgid "This link is invalid."
 msgstr "Ссылка недействительна."
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:87
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:88
 #: lib/phoenix_kit_customer_support/web/guest_ticket.ex:211
 #, elixir-autogen, elixir-format
 msgid "This request is closed and no longer takes replies."
 msgstr "Обращение закрыто и больше не принимает ответы."
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:82
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:83
 #, elixir-autogen, elixir-format
 msgid "Too many attempts. Please wait a while and try again."
 msgstr "Слишком много попыток. Подождите немного и попробуйте снова."
@@ -311,14 +308,14 @@ msgstr "Посетители могут отправить обращение с
 msgid "We received your request. Open the link below to confirm your email address, follow the request and reply to it:"
 msgstr "Мы получили ваше обращение. Откройте ссылку ниже, чтобы подтвердить адрес, следить за обращением и отвечать на него:"
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:135
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:178
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:179
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:136
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:180
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:181
 #, elixir-autogen, elixir-format
 msgid "Your email"
 msgstr "Ваш e-mail"
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:134
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:135
 #, elixir-autogen, elixir-format
 msgid "Your name"
 msgstr "Ваше имя"
@@ -328,7 +325,7 @@ msgstr "Ваше имя"
 msgid "Your reply"
 msgstr "Ваш ответ"
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:88
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:89
 #, elixir-autogen, elixir-format
 msgid "Your request could not be sent. Please try again later."
 msgstr "Не удалось отправить обращение. Попробуйте позже."
@@ -358,7 +355,7 @@ msgstr "e-mail не подтверждён"
 msgid "Unconfirmed request"
 msgstr "Неподтверждённое обращение"
 
-#: lib/phoenix_kit_customer_support/web/settings.html.heex:203
+#: lib/phoenix_kit_customer_support/web/settings.html.heex:208
 #, elixir-autogen, elixir-format
 msgid "%{count} day"
 msgid_plural "%{count} days"
@@ -419,7 +416,7 @@ msgstr "Вы уверены, что хотите удалить этот ком�
 msgid "Are you sure you want to delete this note?"
 msgstr "Вы уверены, что хотите удалить эту заметку?"
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:434
+#: lib/phoenix_kit_customer_support/web/details.html.heex:436
 #, elixir-autogen, elixir-format
 msgid "Assign to me"
 msgstr "Назначить мне"
@@ -429,8 +426,8 @@ msgstr "Назначить мне"
 msgid "Assigned"
 msgstr "Назначен"
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:426
-#: lib/phoenix_kit_customer_support/web/list.html.heex:276
+#: lib/phoenix_kit_customer_support/web/details.html.heex:428
+#: lib/phoenix_kit_customer_support/web/list.html.heex:281
 #, elixir-autogen, elixir-format
 msgid "Assigned To"
 msgstr "Ответственный"
@@ -475,12 +472,12 @@ msgstr "В процессе"
 msgid "Cleanup period updated"
 msgstr "Срок удаления обновлён"
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:372
+#: lib/phoenix_kit_customer_support/web/details.html.heex:374
 #, elixir-autogen, elixir-format
 msgid "Close Ticket"
 msgstr "Закрыть тикет"
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:459
+#: lib/phoenix_kit_customer_support/web/details.html.heex:461
 #, elixir-autogen, elixir-format
 msgid "Closed At"
 msgstr "Закрыт"
@@ -490,14 +487,14 @@ msgstr "Закрыт"
 msgid "Comments (%{count})"
 msgstr "Комментарии (%{count})"
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:250
-#: lib/phoenix_kit_customer_support/web/list.html.heex:393
-#: lib/phoenix_kit_customer_support/web/list.html.heex:394
+#: lib/phoenix_kit_customer_support/web/list.html.heex:255
+#: lib/phoenix_kit_customer_support/web/list.html.heex:403
+#: lib/phoenix_kit_customer_support/web/list.html.heex:404
 #, elixir-autogen, elixir-format
 msgid "Confirm request"
 msgstr "Подтвердить обращение"
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:305
+#: lib/phoenix_kit_customer_support/web/list.html.heex:310
 #, elixir-autogen, elixir-format
 msgid "Create your first ticket to get started."
 msgstr "Создайте первый тикет, чтобы начать."
@@ -512,9 +509,9 @@ msgstr "Создан %{date}"
 msgid "Current Status"
 msgstr "Текущий статус"
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:403
+#: lib/phoenix_kit_customer_support/web/details.html.heex:405
 #: lib/phoenix_kit_customer_support/web/list.html.heex:137
-#: lib/phoenix_kit_customer_support/web/list.html.heex:273
+#: lib/phoenix_kit_customer_support/web/list.html.heex:278
 #, elixir-autogen, elixir-format
 msgid "Customer"
 msgstr "Клиент"
@@ -525,31 +522,31 @@ msgstr "Клиент"
 msgid "Customer support is not enabled"
 msgstr "Поддержка клиентов не включена"
 
-#: lib/phoenix_kit_customer_support/web/settings.html.heex:178
+#: lib/phoenix_kit_customer_support/web/settings.html.heex:183
 #, elixir-autogen, elixir-format
 msgid "Delete old unconfirmed requests automatically"
 msgstr "Автоматически удалять старые неподтверждённые обращения"
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:259
-#: lib/phoenix_kit_customer_support/web/list.html.heex:405
-#: lib/phoenix_kit_customer_support/web/list.html.heex:406
-#: lib/phoenix_kit_customer_support/web/list.html.heex:408
+#: lib/phoenix_kit_customer_support/web/list.html.heex:264
+#: lib/phoenix_kit_customer_support/web/list.html.heex:415
+#: lib/phoenix_kit_customer_support/web/list.html.heex:416
+#: lib/phoenix_kit_customer_support/web/list.html.heex:418
 #, elixir-autogen, elixir-format
 msgid "Delete request"
 msgstr "Удалить обращение"
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:258
-#: lib/phoenix_kit_customer_support/web/list.html.heex:407
+#: lib/phoenix_kit_customer_support/web/list.html.heex:263
+#: lib/phoenix_kit_customer_support/web/list.html.heex:417
 #, elixir-autogen, elixir-format
 msgid "Delete this unconfirmed request? This cannot be undone."
 msgstr "Удалить это неподтверждённое обращение? Это действие нельзя отменить."
 
-#: lib/phoenix_kit_customer_support/web/settings.html.heex:194
+#: lib/phoenix_kit_customer_support/web/settings.html.heex:199
 #, elixir-autogen, elixir-format
 msgid "Delete unconfirmed requests older than"
 msgstr "Удалять неподтверждённые обращения старше"
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:382
+#: lib/phoenix_kit_customer_support/web/list.html.heex:387
 #, elixir-autogen, elixir-format
 msgid "Edit ticket"
 msgstr "Редактировать тикет"
@@ -582,8 +579,8 @@ msgstr "Внутренние заметки включены"
 msgid "Manage customer support requests"
 msgstr "Управление обращениями в поддержку"
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:345
-#: lib/phoenix_kit_customer_support/web/details.html.heex:355
+#: lib/phoenix_kit_customer_support/web/details.html.heex:347
+#: lib/phoenix_kit_customer_support/web/details.html.heex:357
 #, elixir-autogen, elixir-format
 msgid "Mark Resolved"
 msgstr "Отметить как решённый"
@@ -613,17 +610,17 @@ msgstr "Дальнейших действий не требуется"
 msgid "No internal notes yet."
 msgstr "Внутренних заметок пока нет."
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:297
+#: lib/phoenix_kit_customer_support/web/list.html.heex:302
 #, elixir-autogen, elixir-format
 msgid "No tickets found"
 msgstr "Тикеты не найдены"
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:296
+#: lib/phoenix_kit_customer_support/web/list.html.heex:301
 #, elixir-autogen, elixir-format
 msgid "No unconfirmed requests"
 msgstr "Неподтверждённых обращений нет"
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:109
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:110
 #, elixir-autogen, elixir-format
 msgid "Open a ticket from your account instead."
 msgstr "Создайте заявку из своей учётной записи."
@@ -633,12 +630,12 @@ msgstr "Создайте заявку из своей учётной запис�
 msgid "Remove this attachment?"
 msgstr "Удалить это вложение?"
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:379
+#: lib/phoenix_kit_customer_support/web/details.html.heex:381
 #, elixir-autogen, elixir-format
 msgid "Reopen"
 msgstr "Открыть снова"
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:389
+#: lib/phoenix_kit_customer_support/web/details.html.heex:391
 #, elixir-autogen, elixir-format
 msgid "Reopen Ticket"
 msgstr "Открыть тикет снова"
@@ -678,12 +675,12 @@ msgstr "Обращения без учётной записи включены"
 msgid "Requests without an account whose sender has not opened the confirmation link yet. They stay out of the ticket list and counts until confirmed. Confirm one to move it into the ticket list, or delete it."
 msgstr "Обращения без учётной записи, отправитель которых ещё не открыл ссылку подтверждения. До подтверждения они не попадают в список тикетов и в счётчики. Подтвердите обращение, чтобы перенести его в список тикетов, или удалите его."
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:450
+#: lib/phoenix_kit_customer_support/web/details.html.heex:452
 #, elixir-autogen, elixir-format
 msgid "Resolved At"
 msgstr "Решён"
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:362
+#: lib/phoenix_kit_customer_support/web/details.html.heex:364
 #, elixir-autogen, elixir-format
 msgid "Return to Open"
 msgstr "Вернуть в открытые"
@@ -693,7 +690,7 @@ msgstr "Вернуть в открытые"
 msgid "Search tickets..."
 msgstr "Поиск тикетов..."
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:426
+#: lib/phoenix_kit_customer_support/web/list.html.heex:436
 #, elixir-autogen, elixir-format
 msgid "Showing %{from} to %{to} of %{total} tickets"
 msgstr "Показаны %{from}–%{to} из %{total} тикетов"
@@ -708,7 +705,7 @@ msgstr "Решение предоставлено"
 msgid "Staff Only"
 msgstr "Только для персонала"
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:338
+#: lib/phoenix_kit_customer_support/web/details.html.heex:340
 #, elixir-autogen, elixir-format
 msgid "Start Progress"
 msgstr "Начать работу"
@@ -718,7 +715,7 @@ msgstr "Начать работу"
 msgid "Status & Actions"
 msgstr "Статус и действия"
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:471
+#: lib/phoenix_kit_customer_support/web/details.html.heex:473
 #, elixir-autogen, elixir-format
 msgid "Status History"
 msgstr "История статусов"
@@ -735,7 +732,7 @@ msgstr "Тикеты поддержки"
 msgid "This request is no longer unconfirmed."
 msgstr "Это обращение уже не является неподтверждённым."
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:270
+#: lib/phoenix_kit_customer_support/web/list.html.heex:275
 #, elixir-autogen, elixir-format
 msgid "Ticket"
 msgstr "Тикет"
@@ -745,15 +742,15 @@ msgstr "Тикет"
 msgid "Tickets per page updated"
 msgstr "Количество тикетов на странице обновлено"
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:302
+#: lib/phoenix_kit_customer_support/web/list.html.heex:307
 #, elixir-autogen, elixir-format
 msgid "Try adjusting your filters or search query."
 msgstr "Попробуйте изменить фильтры или поисковый запрос."
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:432
+#: lib/phoenix_kit_customer_support/web/details.html.heex:434
 #: lib/phoenix_kit_customer_support/web/list.html.heex:144
 #: lib/phoenix_kit_customer_support/web/list.html.heex:194
-#: lib/phoenix_kit_customer_support/web/list.html.heex:340
+#: lib/phoenix_kit_customer_support/web/list.html.heex:345
 #, elixir-autogen, elixir-format
 msgid "Unassigned"
 msgstr "Не назначен"
@@ -768,12 +765,12 @@ msgstr "Напишите публичный ответ..."
 msgid "Write an internal note (not visible to customer)..."
 msgstr "Напишите внутреннюю заметку (не видна клиенту)..."
 
-#: lib/phoenix_kit_customer_support/web/guest_new.ex:105
+#: lib/phoenix_kit_customer_support/web/guest_new.ex:106
 #, elixir-autogen, elixir-format
 msgid "You are signed in. A request sent from this form is not linked to your account and will not appear in My Tickets."
 msgstr "Вы вошли в систему. Обращение, отправленное через эту форму, не связано с вашей учётной записью и не появится в разделе «Мои заявки»."
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:485
+#: lib/phoenix_kit_customer_support/web/details.html.heex:487
 #, elixir-autogen, elixir-format
 msgid "by %{name}"
 msgstr "— %{name}"
@@ -783,7 +780,7 @@ msgstr "— %{name}"
 msgid "Unconfirmed"
 msgstr "Неподтверждённые"
 
-#: lib/phoenix_kit_customer_support/web/details.ex:267
+#: lib/phoenix_kit_customer_support/web/details.ex:271
 #, elixir-autogen, elixir-format
 msgid "%{count} file attached"
 msgid_plural "%{count} files attached"
@@ -791,7 +788,7 @@ msgstr[0] "Прикреплён %{count} файл"
 msgstr[1] "Прикреплено %{count} файла"
 msgstr[2] "Прикреплено %{count} файлов"
 
-#: lib/phoenix_kit_customer_support/web/details.ex:230
+#: lib/phoenix_kit_customer_support/web/details.ex:234
 #, elixir-autogen, elixir-format
 msgid "Attachment removed"
 msgstr "Вложение удалено"
@@ -806,12 +803,12 @@ msgstr "Комментарий добавлен"
 msgid "Comment cannot be empty"
 msgstr "Комментарий не может быть пустым"
 
-#: lib/phoenix_kit_customer_support/web/details.ex:202
+#: lib/phoenix_kit_customer_support/web/details.ex:206
 #, elixir-autogen, elixir-format
 msgid "Comment deleted"
 msgstr "Комментарий удалён"
 
-#: lib/phoenix_kit_customer_support/web/details.ex:195
+#: lib/phoenix_kit_customer_support/web/details.ex:199
 #, elixir-autogen, elixir-format
 msgid "Comment not found"
 msgstr "Комментарий не найден"
@@ -821,17 +818,17 @@ msgstr "Комментарий не найден"
 msgid "Failed to add comment"
 msgstr "Не удалось добавить комментарий"
 
-#: lib/phoenix_kit_customer_support/web/details.ex:185
+#: lib/phoenix_kit_customer_support/web/details.ex:187
 #, elixir-autogen, elixir-format
 msgid "Failed to assign ticket"
 msgstr "Не удалось назначить тикет"
 
-#: lib/phoenix_kit_customer_support/web/details.ex:207
+#: lib/phoenix_kit_customer_support/web/details.ex:211
 #, elixir-autogen, elixir-format
 msgid "Failed to delete comment"
 msgstr "Не удалось удалить комментарий"
 
-#: lib/phoenix_kit_customer_support/web/details.ex:240
+#: lib/phoenix_kit_customer_support/web/details.ex:244
 #, elixir-autogen, elixir-format
 msgid "Failed to remove attachment"
 msgstr "Не удалось удалить вложение"
@@ -851,7 +848,7 @@ msgstr "Внутренняя заметка добавлена"
 msgid "Invalid status transition"
 msgstr "Такая смена статуса невозможна"
 
-#: lib/phoenix_kit_customer_support/web/settings.html.heex:181
+#: lib/phoenix_kit_customer_support/web/settings.html.heex:186
 #, elixir-autogen, elixir-format
 msgid "Once a day, permanently deletes requests without an account whose sender never confirmed their email, once they are older than the period below. Confirmed requests and tickets from accounts are never deleted, and neither is a request that staff assigned, replied to, wrote a note on or moved out of Open. Off by default; until then, unconfirmed requests stay in the Unconfirmed view of the ticket list."
 msgstr "Раз в день безвозвратно удаляет обращения без учётной записи, отправитель которых так и не подтвердил свой email, если они старше указанного ниже срока. Подтверждённые обращения и тикеты от пользователей с учётной записью никогда не удаляются, как и обращение, которое сотрудник назначил, на которое ответил, к которому добавил заметку или статус которого уже не «Открыт». По умолчанию выключено; до включения неподтверждённые обращения остаются в разделе «Неподтверждённые» списка тикетов."
@@ -871,7 +868,7 @@ msgstr "Новый статус: %{status}"
 msgid "The sender has not confirmed this email address, so a reply written here is not emailed to them. Confirm the request in the Unconfirmed view of the ticket list first; replies written before that are not sent afterwards."
 msgstr "Отправитель не подтвердил этот адрес email, поэтому написанный здесь ответ не будет отправлен ему по почте. Сначала подтвердите обращение в разделе «Неподтверждённые» списка тикетов; ответы, написанные до этого, позже не отправляются."
 
-#: lib/phoenix_kit_customer_support/web/details.ex:175
+#: lib/phoenix_kit_customer_support/web/details.ex:177
 #, elixir-autogen, elixir-format
 msgid "Ticket assigned to you"
 msgstr "Тикет назначен вам"
@@ -886,7 +883,57 @@ msgstr "Тикет не найден"
 msgid "Ticket: %{title}"
 msgstr "Тикет: %{title}"
 
-#: lib/phoenix_kit_customer_support/web/details.ex:236
+#: lib/phoenix_kit_customer_support/web/details.ex:240
 #, elixir-autogen, elixir-format
 msgid "Attachment not found"
 msgstr "Вложение не найдено"
+
+#: lib/phoenix_kit_customer_support/web/edit.html.heex:77
+#, elixir-autogen, elixir-format
+msgid "Change the status from the ticket's page, where each change is recorded in its history."
+msgstr "Статус меняется на странице тикета, где каждое изменение записывается в историю."
+
+#: lib/phoenix_kit_customer_support/web/list.html.heex:248
+#: lib/phoenix_kit_customer_support/web/list.html.heex:397
+#, elixir-autogen, elixir-format
+msgid "Confirm this request? Its sender has not proved they own this email address, and replies will be mailed to it."
+msgstr "Подтвердить это обращение? Отправитель не подтвердил, что этот адрес электронной почты принадлежит ему, а ответы будут отправляться на него."
+
+#: lib/phoenix_kit_customer_support/web/new.html.heex:5
+#, elixir-autogen, elixir-format
+msgid "The ticket is filed under your own account."
+msgstr "Тикет создаётся от вашей учётной записи."
+
+#: lib/phoenix_kit_customer_support/web/details.ex:347
+#, elixir-autogen, elixir-format
+msgid "This ticket has been deleted."
+msgstr "Этот тикет удалён."
+
+#: lib/phoenix_kit_customer_support/web/user_details.ex:235
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:151
+#, elixir-autogen, elixir-format
+msgid "This ticket is closed and no longer takes replies."
+msgstr "Этот тикет закрыт и больше не принимает ответы."
+
+#: lib/phoenix_kit_customer_support/web/settings.html.heex:156
+#, elixir-autogen, elixir-format
+msgid "Turning this off stops new requests only: requests already sent keep their links, replies and reply emails."
+msgstr "Отключение останавливает только новые обращения: у уже отправленных сохраняются ссылки, ответы и письма об ответах."
+
+#: lib/phoenix_kit_customer_support/web/guest_labels.ex:23
+#, elixir-autogen, elixir-format
+msgid "confirmed"
+msgstr "подтверждено"
+
+#: lib/phoenix_kit_customer_support/web/guest_labels.ex:21
+#, elixir-autogen, elixir-format
+msgid "confirmed by staff"
+msgstr "подтверждено сотрудником"
+
+#: lib/phoenix_kit_customer_support/web/details.ex:352
+#: lib/phoenix_kit_customer_support/web/details.html.heex:316
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:138
+#, elixir-autogen, elixir-format
+msgctxt "ticket status"
+msgid "Open"
+msgstr "Открыт"

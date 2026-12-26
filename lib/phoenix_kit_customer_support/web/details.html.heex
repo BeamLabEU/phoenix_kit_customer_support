@@ -412,9 +412,9 @@
                   <div id="ticket-guest" class="text-sm">
                     <div>{@ticket.guest_name} · {@ticket.guest_email}</div>
                     <div class="text-xs text-base-content/60">
-                      {PhoenixKitCustomerSupport.Web.GuestLabels.guest_no_account()} · {if @ticket.guest_verified_at,
-                        do: PhoenixKitCustomerSupport.Web.GuestLabels.email_confirmed(),
-                        else: PhoenixKitCustomerSupport.Web.GuestLabels.email_not_confirmed()}
+                      {PhoenixKitCustomerSupport.Web.GuestLabels.guest_no_account()} · {PhoenixKitCustomerSupport.Web.GuestLabels.confirmation(
+                        @ticket
+                      )}
                     </div>
                   </div>
                 <% true -> %>

@@ -140,7 +140,9 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   @doc """
   Confirms an unconfirmed guest request by hand: stamps `guest_verified_at`,
   so it joins the normal ticket lists like a request whose link was opened,
-  and announces it to staff. Logged with the actor (`opts` from
+  and announces it to staff. The ticket's metadata records
+  `"guest_confirmed_by" => "staff"` (and the actor's uuid) beside its other
+  keys, so it is told apart from a guest who proved the address. Logged with the actor (`opts` from
   `PhoenixKitWeb.Actor.opts/1`).
 
   `{:error, :not_unconfirmed}` when the ticket is gone, already confirmed,
@@ -156,7 +158,18 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
 
         ticket ->
           now = DateTime.utc_now() |> DateTime.truncate(:second)
-          ticket |> Ecto.Changeset.change(guest_verified_at: now) |> repo().update!()
+
+          # Recorded apart from a guest opening the link: nobody proved the
+          # address, and the Details page says "confirmed by staff".
+          metadata =
+            Map.merge(ticket.metadata || %{}, %{
+              "guest_confirmed_by" => "staff",
+              "guest_confirmed_by_uuid" => Keyword.get(opts, :actor_uuid)
+            })
+
+          ticket
+          |> Ecto.Changeset.change(guest_verified_at: now, metadata: metadata)
+          |> repo().update!()
       end
     end)
     |> case do

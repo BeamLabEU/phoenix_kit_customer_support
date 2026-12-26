@@ -112,6 +112,12 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
       assert {:ok, %Ticket{guest_verified_at: %DateTime{}}} =
                UnconfirmedRequests.confirm(ticket, actor_uuid: staff.uuid)
 
+      # Recorded as a staff confirmation, beside the keys already there.
+      metadata = Repo.get!(Ticket, ticket.uuid).metadata
+      assert metadata["guest_confirmed_by"] == "staff"
+      assert metadata["guest_confirmed_by_uuid"] == staff.uuid
+      assert metadata["guest_locale"] == ticket.metadata["guest_locale"]
+
       assert UnconfirmedRequests.count() == 0
       assert ticket.uuid in Enum.map(PhoenixKitCustomerSupport.list_tickets(), & &1.uuid)
 

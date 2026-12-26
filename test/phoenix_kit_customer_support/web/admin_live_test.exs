@@ -75,7 +75,8 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       {:ok, view, _html} = live(conn, "/admin/customer-support/tickets?view=unconfirmed")
       assert has_element?(view, "#unconfirmed-notice")
       assert render(view) =~ ticket.title
-      assert has_element?(view, "#confirm-unconfirmed-#{ticket.uuid}")
+      # Confirming by hand trusts an address nobody proved: the button asks.
+      assert has_element?(view, "#confirm-unconfirmed-#{ticket.uuid}[data-confirm]")
       assert has_element?(view, "#delete-unconfirmed-#{ticket.uuid}[data-confirm]")
     end
 
@@ -136,10 +137,27 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
 
       {:ok, _} = UnconfirmedRequests.confirm(ticket)
 
-      assert has_element?(view, "#ticket-guest", "email confirmed")
+      # Staff confirmed it, the guest did not prove the address.
+      assert has_element?(view, "#ticket-guest", "confirmed by staff")
+      refute has_element?(view, "#ticket-guest", "email confirmed")
       refute has_element?(view, "#ticket-guest", "email not confirmed")
       refute has_element?(view, "#unconfirmed-reply-notice")
       {:ok, _} = Settings.update_boolean_setting("customer_support_attachments_enabled", true)
+    end
+
+    test "a request whose guest opened the link reads email confirmed; an older one neutral",
+         %{conn: conn} do
+      {:ok, by_link} = GuestRequests.verify(guest_request())
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{by_link.uuid}")
+      assert has_element?(view, "#ticket-guest", "email confirmed")
+
+      # Confirmed before the way was recorded.
+      {:ok, old} = GuestRequests.verify(guest_request())
+      Repo.update_all(from(t in Ticket, where: t.uuid == ^old.uuid), set: [metadata: %{}])
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{old.uuid}")
+      assert has_element?(view, "#ticket-guest", "confirmed")
+      refute has_element?(view, "#ticket-guest", "email confirmed")
+      refute has_element?(view, "#ticket-guest", "by staff")
     end
 
     test "deleting removes the request", %{conn: conn} do

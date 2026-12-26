@@ -248,6 +248,14 @@ defmodule PhoenixKitCustomerSupport.GuestRequestsTest do
   describe "verify/1" do
     setup do: enable()
 
+    test "records that the guest confirmed through the link, keeping the other metadata" do
+      {:ok, ticket} = GuestRequests.submit(unique_params(), locale: "et")
+      {:ok, verified} = GuestRequests.verify(ticket)
+
+      assert verified.metadata["guest_confirmed_by"] == "link"
+      assert verified.metadata["guest_locale"] == "et"
+    end
+
     test "announces the ticket once, with the associations the staff list reads" do
       {:ok, ticket} = GuestRequests.submit(unique_params())
       PhoenixKitCustomerSupport.Events.subscribe_to_all()

@@ -244,6 +244,11 @@
               :if={@view == "unconfirmed"}
               type="button"
               phx-click="confirm_unconfirmed"
+              data-confirm={
+                cs_gettext(
+                  "Confirm this request? Its sender has not proved they own this email address, and replies will be mailed to it."
+                )
+              }
               phx-value-uuid={ticket.uuid}
               class="btn btn-xs btn-primary"
             >
@@ -388,6 +393,11 @@
                       type="button"
                       id={"confirm-unconfirmed-#{ticket.uuid}"}
                       phx-click="confirm_unconfirmed"
+              data-confirm={
+                cs_gettext(
+                  "Confirm this request? Its sender has not proved they own this email address, and replies will be mailed to it."
+                )
+              }
                       phx-value-uuid={ticket.uuid}
                       class="btn btn-xs btn-primary tooltip tooltip-bottom"
                       data-tip={cs_gettext("Confirm request")}

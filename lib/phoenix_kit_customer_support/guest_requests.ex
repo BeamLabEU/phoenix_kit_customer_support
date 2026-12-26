@@ -259,7 +259,11 @@ defmodule PhoenixKitCustomerSupport.GuestRequests do
         {current, false}
       else
         now = DateTime.utc_now() |> DateTime.truncate(:second)
-        {current |> Ecto.Changeset.change(guest_verified_at: now) |> repo().update!(), true}
+        metadata = Map.put(current.metadata || %{}, "guest_confirmed_by", "link")
+
+        {current
+         |> Ecto.Changeset.change(guest_verified_at: now, metadata: metadata)
+         |> repo().update!(), true}
       end
     end)
     |> case do

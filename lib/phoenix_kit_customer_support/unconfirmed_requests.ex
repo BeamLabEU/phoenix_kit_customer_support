@@ -231,10 +231,11 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
 
     # Postgres re-checks the WHERE on a row a concurrent transaction changed,
     # so a request confirmed while this runs is not deleted.
-    {count, _} =
+    {count, uuids} =
       query()
       |> where([t], t.inserted_at < ^cutoff)
       |> untouched()
+      |> select([t], t.uuid)
       |> repo().delete_all()
 
     if count > 0 do
@@ -246,7 +247,7 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
         metadata: %{"count" => count, "older_than_days" => days}
       )
 
-      Events.broadcast_unconfirmed_changed()
+      Events.broadcast_tickets_purged(uuids)
     end
 
     {:ok, count}

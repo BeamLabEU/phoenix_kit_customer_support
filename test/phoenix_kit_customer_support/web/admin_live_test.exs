@@ -190,6 +190,20 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       assert flash["error"]
     end
 
+    test "an open details page leaves for the list when the cleanup deletes the request",
+         %{conn: conn} do
+      ticket = guest_request()
+      old = DateTime.utc_now() |> DateTime.add(-400 * 86_400, :second) |> DateTime.truncate(:second)
+      Repo.update_all(from(t in Ticket, where: t.uuid == ^ticket.uuid), set: [inserted_at: old])
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
+
+      assert {:ok, 1} = UnconfirmedRequests.purge_older_than(90)
+
+      {path, flash} = assert_redirect(view)
+      assert path =~ ~r{/admin/customer-support/tickets$}
+      assert flash["error"]
+    end
+
     test "a status click on a request deleted unseen leaves for the list instead of crashing",
          %{conn: conn} do
       ticket = guest_request()

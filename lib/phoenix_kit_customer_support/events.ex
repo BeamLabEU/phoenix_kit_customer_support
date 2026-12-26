@@ -21,7 +21,8 @@ defmodule PhoenixKitCustomerSupport.Events do
   - `{:ticket_priority_changed, ticket, old_priority, new_priority}` - Priority change
   - `{:tickets_bulk_updated, tickets, changes}` - Bulk update operation
   - `{:ticket_deleted, ticket}` - Ticket deleted (an unconfirmed guest
-    request deleted by staff)
+    request deleted by staff, or by the cleanup: then only on the ticket's
+    own topic, with only `uuid` set)
   - `:unconfirmed_changed` - The set of unconfirmed guest requests changed
     without a per-ticket event (a request filed, the daily cleanup); sent on
     the admin topic only, carries no data (guest details are not broadcast)
@@ -49,6 +50,7 @@ defmodule PhoenixKitCustomerSupport.Events do
   """
 
   alias PhoenixKit.PubSub.Manager
+  alias PhoenixKitCustomerSupport.Ticket
 
   @all_topic "customer_support:all"
 
@@ -209,6 +211,20 @@ defmodule PhoenixKitCustomerSupport.Events do
   """
   def broadcast_unconfirmed_changed do
     broadcast(@all_topic, :unconfirmed_changed)
+  end
+
+  @doc """
+  Broadcasts a cleanup run that deleted the unconfirmed requests `uuids`:
+  `{:ticket_deleted, %Ticket{uuid: uuid}}` on each one's own topic (a page
+  open on it leaves; only the uuid is set, the row is gone), then one
+  `:unconfirmed_changed` on the admin topic.
+  """
+  def broadcast_tickets_purged(uuids) when is_list(uuids) do
+    Enum.each(uuids, fn uuid ->
+      broadcast(ticket_topic(uuid), {:ticket_deleted, %Ticket{uuid: uuid}})
+    end)
+
+    broadcast_unconfirmed_changed()
   end
 
   # ============================================================================

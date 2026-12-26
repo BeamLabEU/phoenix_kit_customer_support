@@ -27,10 +27,16 @@ defmodule PhoenixKitCustomerSupport.Web.List do
 
   use PhoenixKitWeb, :live_view
 
+  import PhoenixKitCustomerSupport.Web.ModuleGettext
+
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitCustomerSupport
   alias PhoenixKitCustomerSupport.Events
+  alias PhoenixKitCustomerSupport.GuestRequests
+  alias PhoenixKitCustomerSupport.UnconfirmedRequests
+  alias PhoenixKitCustomerSupport.Web.ListParams
+  alias PhoenixKitWeb.Actor
 
   @impl true
   def mount(_params, _session, socket) do
@@ -42,11 +48,13 @@ defmodule PhoenixKitCustomerSupport.Web.List do
 
       socket =
         socket
-        |> assign(:page_title, "Support Tickets")
+        |> assign(:page_title, cs_gettext("Support Tickets"))
         |> assign(:current_user, current_user)
         |> assign(:tickets, [])
         |> assign(:total_count, 0)
         |> assign(:stats, PhoenixKitCustomerSupport.get_stats())
+        |> assign(:unconfirmed_count, UnconfirmedRequests.count())
+        |> assign(:guest_requests_enabled, GuestRequests.enabled?())
         |> assign(:loading, true)
         |> assign_filter_defaults()
         |> assign_pagination_defaults()
@@ -55,7 +63,7 @@ defmodule PhoenixKitCustomerSupport.Web.List do
     else
       {:ok,
        socket
-       |> put_flash(:error, "Tickets module is not enabled")
+       |> put_flash(:error, cs_gettext("Customer support is not enabled"))
        |> push_navigate(to: Routes.path("/admin"))}
     end
   end
@@ -78,7 +86,7 @@ defmodule PhoenixKitCustomerSupport.Web.List do
 
   @impl true
   def handle_event("filter", params, socket) do
-    filter_params = %{}
+    filter_params = view_params(socket)
 
     filter_params =
       case Map.get(params, "search") do
@@ -109,13 +117,46 @@ defmodule PhoenixKitCustomerSupport.Web.List do
 
   @impl true
   def handle_event("clear_filters", _params, socket) do
-    {:noreply, push_patch(socket, to: filter_url(%{}))}
+    {:noreply, push_patch(socket, to: filter_url(view_params(socket)))}
+  end
+
+  @impl true
+  def handle_event("confirm_unconfirmed", %{"uuid" => uuid}, socket) do
+    case UnconfirmedRequests.confirm(uuid, Actor.opts(socket)) do
+      {:ok, _ticket} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, cs_gettext("Request confirmed. It is now in the ticket list."))
+         |> refresh_lists()}
+
+      {:error, _} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, cs_gettext("This request is no longer unconfirmed."))
+         |> refresh_lists()}
+    end
+  end
+
+  @impl true
+  def handle_event("delete_unconfirmed", %{"uuid" => uuid}, socket) do
+    case UnconfirmedRequests.delete(uuid, Actor.opts(socket)) do
+      {:ok, _ticket} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, cs_gettext("Request deleted."))
+         |> refresh_lists()}
+
+      {:error, _} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, cs_gettext("This request is no longer unconfirmed."))
+         |> refresh_lists()}
+    end
   end
 
   @impl true
   def handle_event("change_page", %{"page" => page}, socket) do
-    page = String.to_integer(page)
-    params = socket |> build_current_params() |> Map.put("page", page)
+    params = socket |> build_current_params() |> Map.put("page", ListParams.page(page))
 
     {:noreply, push_patch(socket, to: filter_url(params))}
   end
@@ -133,20 +174,54 @@ defmodule PhoenixKitCustomerSupport.Web.List do
   def handle_info({:ticket_created, ticket}, socket) do
     # Prepend new ticket to list if it matches current filters
     socket =
-      if ticket_matches_filters?(ticket, socket) do
-        tickets = [ticket | socket.assigns.tickets]
-        total_count = socket.assigns.total_count + 1
+      cond do
+        # A request that was unconfirmed a moment ago (its guest opened the
+        # link, or another staff member confirmed it) leaves this view.
+        unconfirmed_view?(socket) ->
+          refresh_lists(socket)
 
-        socket
-        |> assign(:tickets, tickets)
-        |> assign(:total_count, total_count)
-        |> assign(:stats, PhoenixKitCustomerSupport.get_stats())
-      else
-        # Just update stats if ticket doesn't match current filters
-        assign(socket, :stats, PhoenixKitCustomerSupport.get_stats())
+        ticket_matches_filters?(ticket, socket) and
+            not Enum.any?(socket.assigns.tickets, &(&1.uuid == ticket.uuid)) ->
+          tickets = [ticket | socket.assigns.tickets]
+          total_count = socket.assigns.total_count + 1
+
+          socket
+          |> assign(:tickets, tickets)
+          |> assign(:total_count, total_count)
+          |> assign(:stats, PhoenixKitCustomerSupport.get_stats())
+          |> assign(:unconfirmed_count, UnconfirmedRequests.count())
+
+        true ->
+          # Just update stats if ticket doesn't match current filters
+          socket
+          |> assign(:stats, PhoenixKitCustomerSupport.get_stats())
+          |> assign(:unconfirmed_count, UnconfirmedRequests.count())
       end
 
     {:noreply, socket}
+  end
+
+  # An unconfirmed request deleted by another staff member.
+  def handle_info({:ticket_deleted, _ticket}, socket), do: {:noreply, refresh_lists(socket)}
+
+  # A guest filed a request or the cleanup ran: only the unconfirmed view
+  # and its count are affected.
+  def handle_info(:unconfirmed_changed, socket) do
+    if unconfirmed_view?(socket),
+      do: {:noreply, refresh_lists(socket)},
+      else: {:noreply, assign(socket, :unconfirmed_count, UnconfirmedRequests.count())}
+  end
+
+  # In the unconfirmed view any change may take a row out of it (moved to an
+  # account, confirmed elsewhere): reload rather than patch the row.
+  def handle_info({event, _ticket}, %{assigns: %{view: "unconfirmed"}} = socket)
+      when event in [:ticket_updated] do
+    {:noreply, refresh_lists(socket)}
+  end
+
+  def handle_info({event, _ticket, _old, _new}, %{assigns: %{view: "unconfirmed"}} = socket)
+      when event in [:ticket_status_changed, :ticket_assigned] do
+    {:noreply, refresh_lists(socket)}
   end
 
   @impl true
@@ -210,6 +285,7 @@ defmodule PhoenixKitCustomerSupport.Web.List do
 
   defp assign_filter_defaults(socket) do
     socket
+    |> assign(:view, nil)
     |> assign(:status_filter, nil)
     |> assign(:assigned_to_filter, nil)
     |> assign(:search_query, nil)
@@ -225,23 +301,45 @@ defmodule PhoenixKitCustomerSupport.Web.List do
   end
 
   defp apply_params(socket, params) do
-    page = params |> Map.get("page", "1") |> String.to_integer() |> max(1)
-    status = Map.get(params, "status")
-    assigned_to = Map.get(params, "assigned_to")
-    search = Map.get(params, "search")
+    page = ListParams.page(Map.get(params, "page"))
+    status = ListParams.status(Map.get(params, "status"))
+    assigned_to = ListParams.assigned_to(Map.get(params, "assigned_to"))
+    search = ListParams.search(Map.get(params, "search"))
+    view = if Map.get(params, "view") == "unconfirmed", do: "unconfirmed"
 
     socket
+    |> assign(:view, view)
     |> assign(:page, page)
     |> assign(:status_filter, status)
     |> assign(:assigned_to_filter, assigned_to)
     |> assign(:search_query, search)
   end
 
+  defp load_tickets(%{assigns: %{view: "unconfirmed"}} = socket) do
+    search = socket.assigns.search_query
+    total_count = UnconfirmedRequests.count(search: search)
+    total_pages = max(1, ceil(total_count / socket.assigns.per_page))
+    # Confirming or deleting the last row of the last page must not leave an
+    # empty page behind.
+    page = min(socket.assigns.page, total_pages)
+
+    tickets =
+      UnconfirmedRequests.list(page: page, per_page: socket.assigns.per_page, search: search)
+
+    socket
+    |> assign(:page, page)
+    |> assign(:tickets, tickets)
+    |> assign(:total_count, total_count)
+    |> assign(:total_pages, total_pages)
+  end
+
   defp load_tickets(socket) do
     opts = build_query_opts(socket)
     tickets = PhoenixKitCustomerSupport.list_tickets(opts)
 
-    total_count = count_filtered_tickets(socket)
+    # Counted with the same filters as the rows, so the total and the pager
+    # follow the search and the assignee filter too.
+    total_count = PhoenixKitCustomerSupport.count_tickets(opts)
     total_pages = max(1, ceil(total_count / socket.assigns.per_page))
 
     socket
@@ -269,7 +367,7 @@ defmodule PhoenixKitCustomerSupport.Web.List do
           opts
 
         "unassigned" ->
-          Keyword.put(opts, :assigned_to_uuid, nil)
+          Keyword.put(opts, :assigned_to_uuid, :unassigned)
 
         handler_uuid ->
           Keyword.put(opts, :assigned_to_uuid, handler_uuid)
@@ -282,22 +380,8 @@ defmodule PhoenixKitCustomerSupport.Web.List do
     end
   end
 
-  defp count_filtered_tickets(socket) do
-    # For simplicity, count based on status filter only
-    case socket.assigns.status_filter do
-      nil ->
-        PhoenixKitCustomerSupport.get_stats().total
-
-      status when status in ~w(open in_progress resolved closed unassigned) ->
-        Map.get(PhoenixKitCustomerSupport.get_stats(), String.to_existing_atom(status), 0)
-
-      _invalid ->
-        0
-    end
-  end
-
   defp build_current_params(socket) do
-    params = %{}
+    params = view_params(socket)
 
     params =
       if socket.assigns.status_filter,
@@ -312,6 +396,18 @@ defmodule PhoenixKitCustomerSupport.Web.List do
     if socket.assigns.search_query,
       do: Map.put(params, "search", socket.assigns.search_query),
       else: params
+  end
+
+  defp unconfirmed_view?(socket), do: socket.assigns.view == "unconfirmed"
+
+  defp view_params(socket),
+    do: if(unconfirmed_view?(socket), do: %{"view" => "unconfirmed"}, else: %{})
+
+  defp refresh_lists(socket) do
+    socket
+    |> load_tickets()
+    |> assign(:stats, PhoenixKitCustomerSupport.get_stats())
+    |> assign(:unconfirmed_count, UnconfirmedRequests.count())
   end
 
   defp ticket_matches_filters?(ticket, socket) do

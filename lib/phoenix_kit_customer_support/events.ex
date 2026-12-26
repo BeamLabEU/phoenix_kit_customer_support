@@ -20,6 +20,12 @@ defmodule PhoenixKitCustomerSupport.Events do
   - `{:ticket_assigned, ticket, old_assignee_uuid, new_assignee_uuid}` - Assignment change
   - `{:ticket_priority_changed, ticket, old_priority, new_priority}` - Priority change
   - `{:tickets_bulk_updated, tickets, changes}` - Bulk update operation
+  - `{:ticket_deleted, ticket}` - Ticket deleted (an unconfirmed guest
+    request deleted by staff, or by the cleanup: then only on the ticket's
+    own topic, with only `uuid` set)
+  - `:unconfirmed_changed` - The set of unconfirmed guest requests changed
+    without a per-ticket event (a request filed, the daily cleanup); sent on
+    the admin topic only, carries no data (guest details are not broadcast)
 
   ### Comment Events
   - `{:comment_created, comment, ticket}` - Public comment added
@@ -44,6 +50,7 @@ defmodule PhoenixKitCustomerSupport.Events do
   """
 
   alias PhoenixKit.PubSub.Manager
+  alias PhoenixKitCustomerSupport.Ticket
 
   @all_topic "customer_support:all"
 
@@ -186,6 +193,38 @@ defmodule PhoenixKitCustomerSupport.Events do
     |> Enum.each(fn {user_uuid, owned_tickets} ->
       broadcast_user(user_uuid, {:tickets_bulk_updated, owned_tickets, changes})
     end)
+  end
+
+  @doc """
+  Broadcasts ticket deleted event. A subscriber holding the ticket drops it
+  (the Details page leaves for the list).
+  """
+  def broadcast_ticket_deleted(ticket) do
+    message = {:ticket_deleted, ticket}
+    broadcast(@all_topic, message)
+    broadcast_user(ticket.user_uuid, message)
+    broadcast(ticket_topic(ticket.uuid), message)
+  end
+
+  @doc """
+  Broadcasts that the unconfirmed guest requests changed (admin topic only).
+  """
+  def broadcast_unconfirmed_changed do
+    broadcast(@all_topic, :unconfirmed_changed)
+  end
+
+  @doc """
+  Broadcasts a cleanup run that deleted the unconfirmed requests `uuids`:
+  `{:ticket_deleted, %Ticket{uuid: uuid}}` on each one's own topic (a page
+  open on it leaves; only the uuid is set, the row is gone), then one
+  `:unconfirmed_changed` on the admin topic.
+  """
+  def broadcast_tickets_purged(uuids) when is_list(uuids) do
+    Enum.each(uuids, fn uuid ->
+      broadcast(ticket_topic(uuid), {:ticket_deleted, %Ticket{uuid: uuid}})
+    end)
+
+    broadcast_unconfirmed_changed()
   end
 
   # ============================================================================

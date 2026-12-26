@@ -138,6 +138,7 @@
                     </div>
                   </div>
                   <div class="whitespace-pre-wrap pl-10">{comment.content}</div>
+                  <.comment_attachments comment={comment} class="pl-10" />
                 </div>
               <% end %>
             <% end %>
@@ -145,8 +146,17 @@
 
           <div class="divider"></div>
 
-          <%!-- Add Comment Form --%>
-          <form phx-submit="add_comment" phx-change="validate" class="space-y-4">
+          <%!-- Add Comment Form (a closed ticket takes no more comments) --%>
+          <p :if={not Ticket.can_comment?(@ticket)} id="ticket-closed-note" class="text-sm text-base-content/60">
+            {cs_gettext("This ticket is closed and no longer takes replies.")}
+          </p>
+          <form
+            :if={Ticket.can_comment?(@ticket)}
+            id="add-comment-form"
+            phx-submit="add_comment"
+            phx-change="validate"
+            class="space-y-4"
+          >
             <div class="fieldset">
               <label class="label">
                 <span class="fieldset-legend font-medium">{gettext("Add a comment")}</span>

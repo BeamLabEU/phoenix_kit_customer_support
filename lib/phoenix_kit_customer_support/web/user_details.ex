@@ -9,13 +9,20 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
   - Users can only view their own tickets (user_uuid check)
   - Internal notes (is_internal: true) are hidden from users
   - Users cannot change ticket status
+  - A closed ticket takes no more comments (as on the guest page)
   """
   use PhoenixKitWeb, :live_view
+
+  import PhoenixKitCustomerSupport.Web.CommentAttachments
+  import PhoenixKitCustomerSupport.Web.ModuleGettext
 
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitCustomerSupport
+  alias PhoenixKitCustomerSupport.Ticket
   alias PhoenixKitCustomerSupport.Uploads
+
+  @max_comment_files 3
 
   @impl true
   def mount(%{"id" => id}, _session, socket) do
@@ -68,7 +75,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
   defp maybe_allow_comment_upload(socket, true) do
     allow_upload(socket, :comment_attachments,
       accept: ~w(.jpg .jpeg .png .gif .webp .pdf .doc .docx .txt),
-      max_entries: 3,
+      max_entries: @max_comment_files,
       max_file_size: 10_000_000,
       auto_upload: true,
       progress: &handle_comment_upload_progress/3
@@ -78,10 +85,23 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
   defp maybe_allow_comment_upload(socket, false), do: socket
 
   defp handle_comment_upload_progress(:comment_attachments, entry, socket) do
-    if entry.done? do
-      {:noreply, consume_done_comment_entry(socket, entry)}
-    else
-      {:noreply, socket}
+    cond do
+      not entry.done? ->
+        {:noreply, socket}
+
+      # `max_entries` counts only the entries still in the upload, and a
+      # consumed one leaves it: the files already stored count here.
+      length(socket.assigns.pending_comment_file_uuids) >= @max_comment_files ->
+        {:noreply,
+         socket
+         |> cancel_upload(:comment_attachments, entry.ref)
+         |> assign(
+           :upload_errors,
+           Enum.uniq(socket.assigns.upload_errors ++ [gettext("Too many files")])
+         )}
+
+      true ->
+        {:noreply, consume_done_comment_entry(socket, entry)}
     end
   end
 
@@ -119,33 +139,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
     if content == "" do
       {:noreply, put_flash(socket, :error, gettext("Comment cannot be empty"))}
     else
-      # Files are already consumed via the progress callback; clear errored
-      # entries so they don't linger in the upload UI on next render.
-      socket = maybe_cancel_errored(socket)
-      pending_file_uuids = socket.assigns.pending_comment_file_uuids
-
-      # Users can only add public comments (is_internal is always false)
-      case PhoenixKitCustomerSupport.create_comment(ticket.uuid, current_user.uuid, %{
-             content: content
-           }) do
-        {:ok, comment} ->
-          # Attach any pending files to the comment
-          Enum.each(pending_file_uuids, fn file_uuid ->
-            PhoenixKitCustomerSupport.add_attachment_to_comment(comment.uuid, file_uuid)
-          end)
-
-          {:noreply,
-           socket
-           |> put_flash(:info, gettext("Comment added"))
-           |> assign(:comment_content, "")
-           |> assign(:pending_comment_file_uuids, [])
-           |> assign(:pending_comment_files, [])
-           |> reload_ticket()
-           |> load_public_comments()}
-
-        {:error, _} ->
-          {:noreply, put_flash(socket, :error, gettext("Failed to add comment"))}
-      end
+      create_comment(socket, ticket, current_user, content)
     end
   end
 
@@ -178,7 +172,11 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
   defp load_public_comments(socket) do
     ticket = socket.assigns.ticket
     # Only load public comments - exclude internal notes
-    comments = PhoenixKitCustomerSupport.list_public_comments(ticket.uuid, preload: [:user])
+    comments =
+      PhoenixKitCustomerSupport.list_public_comments(ticket.uuid,
+        preload: [:user, attachments: :file]
+      )
+
     assign(socket, :comments, comments)
   end
 
@@ -187,6 +185,54 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
     attachments = PhoenixKitCustomerSupport.list_ticket_attachments(ticket.uuid, preload: [:file])
     assign(socket, :attachments, attachments)
   end
+
+  defp create_comment(socket, ticket, current_user, content) do
+    # Files are already consumed via the progress callback; clear errored
+    # entries so they don't linger in the upload UI on next render.
+    socket = maybe_cancel_errored(socket)
+
+    pending_file_uuids =
+      Enum.take(socket.assigns.pending_comment_file_uuids, @max_comment_files)
+
+    # Users can only add public comments (is_internal is always false). The
+    # ticket is re-checked under its row lock: staff may have closed it (or it
+    # may have moved away) since this page opened; the page is not told.
+    case PhoenixKitCustomerSupport.create_comment(
+           ticket.uuid,
+           current_user.uuid,
+           %{content: content},
+           as_customer: true
+         ) do
+      {:ok, comment} ->
+        # Attach any pending files to the comment
+        Enum.each(pending_file_uuids, fn file_uuid ->
+          PhoenixKitCustomerSupport.add_attachment_to_comment(comment.uuid, file_uuid)
+        end)
+
+        {:noreply,
+         socket
+         |> put_flash(:info, gettext("Comment added"))
+         |> assign(:comment_content, "")
+         |> assign(:pending_comment_file_uuids, [])
+         |> assign(:pending_comment_files, [])
+         |> reload_ticket()
+         |> load_public_comments()}
+
+      {:error, :closed} ->
+        {:noreply, socket |> put_flash(:error, closed_message()) |> reload_ticket()}
+
+      {:error, :not_found} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, gettext("Ticket not found"))
+         |> push_navigate(to: Routes.path("/dashboard/customer-support/tickets"))}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, gettext("Failed to add comment"))}
+    end
+  end
+
+  defp closed_message, do: cs_gettext("This ticket is closed and no longer takes replies.")
 
   defp reload_ticket(socket) do
     ticket =

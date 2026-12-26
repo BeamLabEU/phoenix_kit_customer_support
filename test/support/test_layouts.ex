@@ -24,8 +24,15 @@ defmodule PhoenixKitCustomerSupport.Test.Layouts do
     """
   end
 
+  # Shows the flash, so a test can read what a page said.
   def app(assigns) do
     ~H"""
+    <div :if={Phoenix.Flash.get(@flash, :info)} id="flash-info">
+      {Phoenix.Flash.get(@flash, :info)}
+    </div>
+    <div :if={Phoenix.Flash.get(@flash, :error)} id="flash-error">
+      {Phoenix.Flash.get(@flash, :error)}
+    </div>
     {@inner_content}
     """
   end

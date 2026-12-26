@@ -83,6 +83,8 @@ defmodule PhoenixKitCustomerSupport.Ticket do
   # The single source for every varchar width this schema's changeset
   # validates and `PhoenixKitCustomerSupport.Migrations`' V1 DDL interpolates
   # — never a second hard-coded number in the migration.
+  @max_description_length 10_000
+
   @column_widths %{
     title: 255,
     status: 255,
@@ -200,6 +202,9 @@ defmodule PhoenixKitCustomerSupport.Ticket do
     |> validate_required(required_fields(ticket))
     |> validate_inclusion(:status, @statuses)
     |> validate_length(:title, max: @column_widths.title)
+    # Bounded like a guest request's and a comment's; only a changed
+    # description is checked, so a longer stored one still saves.
+    |> validate_length(:description, max: @max_description_length)
     # Keep an existing slug (status/title edits must not move the URL);
     # romanize a new one; suffix -2, -3 … against the unique index V168 added.
     # Must run before validate_required(:slug) so a create without an explicit
@@ -229,20 +234,24 @@ defmodule PhoenixKitCustomerSupport.Ticket do
     |> validate_inclusion(:status, @statuses)
     |> validate_length(:title, max: @column_widths.title)
     # An anonymous visitor fills it: bounded like a comment.
-    |> validate_length(:description, max: 10_000)
+    |> validate_length(:description, max: @max_description_length)
     |> Slug.put_slug(:title, max_length: @column_widths.slug)
     |> validate_required([:slug])
     |> validate_length(:slug, max: @column_widths.slug)
     |> unique_constraint(:slug)
   end
 
-  # A guest request has no user, and staff edits (status, assignment, title)
-  # still go through `changeset/2`: only an account ticket requires one.
-  defp required_fields(ticket) do
+  # Only a new account ticket requires a user. A guest request has none, and
+  # a stored ticket loses its user when the account is deleted (the foreign
+  # key sets `user_uuid` to NULL); staff edits of both (status, assignment,
+  # title) still go through `changeset/2`.
+  defp required_fields(%__MODULE__{__meta__: %{state: :built}} = ticket) do
     if guest?(ticket),
       do: [:title, :description, :status],
       else: [:user_uuid, :title, :description, :status]
   end
+
+  defp required_fields(_stored_ticket), do: [:title, :description, :status]
 
   @doc "Whether the ticket was filed by a guest (no account)."
   def guest?(%__MODULE__{user_uuid: nil, guest_email: email}) when is_binary(email), do: true

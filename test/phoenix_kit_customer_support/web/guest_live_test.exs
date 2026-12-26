@@ -188,11 +188,12 @@ defmodule PhoenixKitCustomerSupport.Web.GuestLiveTest do
     refute has_element?(view, "#guest-ticket")
   end
 
-  test "disabling guest requests hides an open ticket on its next update", %{conn: conn} do
+  test "disabling the module hides an open ticket on its next update", %{conn: conn} do
     enable()
     ticket = guest_ticket()
     {:ok, view, _} = live(conn, "/support/requests/#{GuestRequests.access_token(ticket)}")
-    {:ok, _} = Settings.update_boolean_setting(GuestRequests.setting_key(), false)
+    # Switching off new guest requests alone keeps existing ones (see above).
+    {:ok, _} = Settings.update_boolean_setting("customer_support_enabled", false)
     send(view.pid, {:ticket_updated, ticket})
     assert has_element?(view, "#guest-ticket-link-error", "not available")
     refute has_element?(view, "#guest-ticket")

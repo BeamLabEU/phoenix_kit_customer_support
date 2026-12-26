@@ -133,6 +133,41 @@ defmodule PhoenixKitCustomerSupport.TicketsTest do
     end
   end
 
+  describe "create_comment/4 as the customer" do
+    test "refuses a closed ticket and someone else's ticket; staff are unaffected" do
+      owner = user_fixture()
+      ticket = ticket_fixture(owner)
+
+      assert {:ok, _} =
+               PhoenixKitCustomerSupport.create_comment(ticket.uuid, owner.uuid, %{content: "a"},
+                 as_customer: true
+               )
+
+      assert {:error, :not_found} =
+               PhoenixKitCustomerSupport.create_comment(
+                 ticket.uuid,
+                 user_fixture().uuid,
+                 %{content: "b"},
+                 as_customer: true
+               )
+
+      {:ok, _} = PhoenixKitCustomerSupport.close_ticket(ticket, owner)
+
+      assert {:error, :closed} =
+               PhoenixKitCustomerSupport.create_comment(ticket.uuid, owner.uuid, %{content: "c"},
+                 as_customer: true
+               )
+
+      # A staff comment on a closed ticket is still allowed.
+      assert {:ok, _} =
+               PhoenixKitCustomerSupport.create_comment(ticket.uuid, user_fixture().uuid, %{
+                 content: "d"
+               })
+
+      assert ticket.uuid |> PhoenixKitCustomerSupport.list_public_comments() |> length() == 2
+    end
+  end
+
   describe "the unassigned filter" do
     test "leaves assigned tickets out" do
       user = user_fixture()

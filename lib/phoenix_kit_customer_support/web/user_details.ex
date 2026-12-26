@@ -136,27 +136,10 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
     current_user = socket.assigns.current_user
     content = Map.get(params, "content", "") |> String.trim()
 
-    # Read fresh: the page is not told when staff close the ticket.
-    fresh = PhoenixKitCustomerSupport.get_ticket(ticket.uuid)
-
-    cond do
-      is_nil(fresh) or fresh.user_uuid != current_user.uuid ->
-        {:noreply,
-         socket
-         |> put_flash(:error, gettext("Ticket not found"))
-         |> push_navigate(to: Routes.path("/dashboard/customer-support/tickets"))}
-
-      not Ticket.can_comment?(fresh) ->
-        {:noreply,
-         socket
-         |> put_flash(:error, closed_message())
-         |> reload_ticket()}
-
-      content == "" ->
-        {:noreply, put_flash(socket, :error, gettext("Comment cannot be empty"))}
-
-      true ->
-        create_comment(socket, ticket, current_user, content)
+    if content == "" do
+      {:noreply, put_flash(socket, :error, gettext("Comment cannot be empty"))}
+    else
+      create_comment(socket, ticket, current_user, content)
     end
   end
 
@@ -211,10 +194,15 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
     pending_file_uuids =
       Enum.take(socket.assigns.pending_comment_file_uuids, @max_comment_files)
 
-    # Users can only add public comments (is_internal is always false)
-    case PhoenixKitCustomerSupport.create_comment(ticket.uuid, current_user.uuid, %{
-           content: content
-         }) do
+    # Users can only add public comments (is_internal is always false). The
+    # ticket is re-checked under its row lock: staff may have closed it (or it
+    # may have moved away) since this page opened; the page is not told.
+    case PhoenixKitCustomerSupport.create_comment(
+           ticket.uuid,
+           current_user.uuid,
+           %{content: content},
+           as_customer: true
+         ) do
       {:ok, comment} ->
         # Attach any pending files to the comment
         Enum.each(pending_file_uuids, fn file_uuid ->
@@ -229,6 +217,15 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
          |> assign(:pending_comment_files, [])
          |> reload_ticket()
          |> load_public_comments()}
+
+      {:error, :closed} ->
+        {:noreply, socket |> put_flash(:error, closed_message()) |> reload_ticket()}
+
+      {:error, :not_found} ->
+        {:noreply,
+         socket
+         |> put_flash(:error, gettext("Ticket not found"))
+         |> push_navigate(to: Routes.path("/dashboard/customer-support/tickets"))}
 
       {:error, _} ->
         {:noreply, put_flash(socket, :error, gettext("Failed to add comment"))}

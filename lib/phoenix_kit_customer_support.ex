@@ -811,13 +811,16 @@ defmodule PhoenixKitCustomerSupport do
   - `ticket_uuid` - ID of the ticket
   - `user_uuid` - ID of the commenter
   - `attrs` - Comment attributes (content, optional parent_id)
+  - `opts` - `as_customer: true` for the ticket's own customer: under the
+    ticket's row lock, refuses with `{:error, :closed}` on a closed ticket
+    and `{:error, :not_found}` when the ticket is gone or not theirs
 
   ## Examples
 
       iex> create_comment(ticket.uuid, user_uuid, %{content: "Thanks for looking into this!"})
       {:ok, %TicketComment{}}
   """
-  def create_comment(ticket_uuid, user_uuid, attrs) when is_binary(user_uuid) do
+  def create_comment(ticket_uuid, user_uuid, attrs, opts \\ []) when is_binary(user_uuid) do
     attrs =
       attrs
       |> ensure_string_keys()
@@ -828,6 +831,8 @@ defmodule PhoenixKitCustomerSupport do
     attrs = maybe_calculate_depth(attrs)
 
     repo().transaction(fn ->
+      if Keyword.get(opts, :as_customer, false), do: check_customer_can_comment!(ticket_uuid, user_uuid)
+
       case %TicketComment{}
            |> TicketComment.changeset(attrs)
            |> repo().insert() do
@@ -851,6 +856,18 @@ defmodule PhoenixKitCustomerSupport do
 
       error ->
         error
+    end
+  end
+
+  # Under the ticket's row lock, so a close committed by staff while the
+  # customer's page was open is seen (the guest path re-reads the same way).
+  defp check_customer_can_comment!(ticket_uuid, user_uuid) do
+    case repo().one(from(t in Ticket, where: t.uuid == ^ticket_uuid, lock: "FOR UPDATE")) do
+      %Ticket{user_uuid: ^user_uuid} = ticket ->
+        unless Ticket.can_comment?(ticket), do: repo().rollback(:closed)
+
+      _ ->
+        repo().rollback(:not_found)
     end
   end
 

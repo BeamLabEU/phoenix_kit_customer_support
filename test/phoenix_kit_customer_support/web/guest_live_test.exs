@@ -104,6 +104,24 @@ defmodule PhoenixKitCustomerSupport.Web.GuestLiveTest do
     assert has_element?(view, "#guest-ticket-comments", "Thanks!")
   end
 
+  test "an existing request's link still works after new requests are switched off",
+       %{conn: conn} do
+    enable()
+    ticket = guest_ticket()
+    {:ok, _} = Settings.update_boolean_setting(GuestRequests.setting_key(), false)
+
+    {:ok, view, _html} = live(conn, "/support/requests/#{GuestRequests.access_token(ticket)}")
+    assert has_element?(view, "#guest-ticket", ticket.title)
+
+    view |> form("#guest-reply-form", reply: %{content: "Thanks!"}) |> render_submit()
+    assert has_element?(view, "#guest-ticket-comments", "Thanks!")
+
+    # The request form is closed, but a lost link can still be asked for.
+    {:ok, view, _html} = live(conn, "/support/request")
+    assert has_element?(view, "#guest-request-disabled")
+    assert has_element?(view, "#guest-resend-form")
+  end
+
   test "an open page stops showing the ticket once it moves to an account", %{conn: conn} do
     enable()
     ticket = guest_ticket()

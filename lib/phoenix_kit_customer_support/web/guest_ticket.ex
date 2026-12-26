@@ -99,7 +99,7 @@ defmodule PhoenixKitCustomerSupport.Web.GuestTicket do
   end
 
   defp authorized_ticket(token) do
-    if GuestRequests.enabled?(),
+    if GuestRequests.follow_up_enabled?(),
       do: GuestRequests.ticket_from_token(token),
       else: {:error, :disabled}
   end

@@ -5,8 +5,12 @@ defmodule PhoenixKitCustomerSupport.GuestRequests do
   expiring signed link.
 
   **Off by default.** The admin setting `customer_support_allow_anonymous_requests`
-  (Settings → Customer Support) turns the public pages on; with it off they
-  answer "not available" and `submit/2` refuses with `:disabled`.
+  (Settings → Customer Support) turns the public request form on; with it
+  off the form answers "not available" and `submit/2` refuses with
+  `:disabled`. The setting gates **new** requests only: requests already
+  filed keep their links, replies, reply emails and link resends for as long
+  as the module is enabled (`follow_up_enabled?/0`), so switching intake off
+  does not strand a guest mid-conversation.
 
   ## Flow
 
@@ -84,6 +88,20 @@ defmodule PhoenixKitCustomerSupport.GuestRequests do
   @spec enabled?() :: boolean()
   def enabled? do
     PhoenixKitCustomerSupport.enabled?() and Settings.get_boolean_setting(@setting, false)
+  rescue
+    _ -> false
+  catch
+    :exit, _ -> false
+  end
+
+  @doc """
+  Whether requests already filed can be followed up: their links open, the
+  guest can reply, staff replies are mailed and links can be resent. Only
+  the module has to be enabled, not the anonymous-requests setting.
+  """
+  @spec follow_up_enabled?() :: boolean()
+  def follow_up_enabled? do
+    PhoenixKitCustomerSupport.enabled?()
   rescue
     _ -> false
   catch
@@ -267,7 +285,7 @@ defmodule PhoenixKitCustomerSupport.GuestRequests do
 
   @doc """
   Adds the guest's public reply. Refused on a closed ticket
-  (`{:error, :closed}`), when guest requests are off, over the rate limit,
+  (`{:error, :closed}`), when the module is off, over the rate limit,
   or by the host check.
   """
   @spec reply(Ticket.t(), map(), keyword()) ::
@@ -309,7 +327,7 @@ defmodule PhoenixKitCustomerSupport.GuestRequests do
     peer_ip = Keyword.get(opts, :peer_ip)
 
     cond do
-      not enabled?() ->
+      not follow_up_enabled?() ->
         {:error, :disabled}
 
       # No longer a guest's (moved to an account): the link no longer
@@ -383,7 +401,7 @@ defmodule PhoenixKitCustomerSupport.GuestRequests do
   # comment from an account lands on a guest ticket. Best-effort.
   @spec notify_reply(Ticket.t(), TicketComment.t()) :: :ok | :error
   def notify_reply(%Ticket{} = ticket, %TicketComment{} = comment) do
-    if Ticket.guest?(ticket) and not is_nil(ticket.guest_verified_at) and enabled?() and
+    if Ticket.guest?(ticket) and not is_nil(ticket.guest_verified_at) and follow_up_enabled?() and
          not comment.is_internal and not is_nil(comment.user_uuid),
        do: GuestNotifier.reply_posted(ticket, access_url(ticket)),
        else: :ok
@@ -401,7 +419,7 @@ defmodule PhoenixKitCustomerSupport.GuestRequests do
     email = email |> strip_null_bytes() |> String.trim() |> String.downcase()
 
     cond do
-      not enabled?() ->
+      not follow_up_enabled?() ->
         {:error, :disabled}
 
       honeypot_filled?(Keyword.get(opts, :params, %{})) ->

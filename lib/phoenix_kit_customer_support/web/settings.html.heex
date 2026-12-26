@@ -152,6 +152,11 @@
                   "Visitors can send a request with their name and email from the public support page. They confirm their email through a link, and requests stay hidden from the ticket list until they do."
                 )}
               </p>
+              <p class="text-sm text-base-content/50">
+                {gettext(
+                  "Turning this off stops new requests only: requests already sent keep their links, replies and reply emails."
+                )}
+              </p>
               <p :if={@allow_anonymous_requests} class="text-sm mt-1">
                 <.link navigate={PhoenixKitCustomerSupport.Paths.guest_request_path()} class="link">
                   {PhoenixKitCustomerSupport.Paths.guest_request_path()}

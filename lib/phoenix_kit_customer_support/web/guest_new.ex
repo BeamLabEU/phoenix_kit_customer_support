@@ -24,6 +24,7 @@ defmodule PhoenixKitCustomerSupport.Web.GuestNew do
        locale: locale,
        peer_ip: GuestLocale.peer_ip(socket),
        enabled: GuestRequests.enabled?(),
+       follow_up: GuestRequests.follow_up_enabled?(),
        signed_in: signed_in?(socket),
        submitted: false,
        resent: false,
@@ -158,7 +159,8 @@ defmodule PhoenixKitCustomerSupport.Web.GuestNew do
           </button>
         </.form>
 
-        <div :if={@enabled} class="card bg-base-200">
+        <%!-- Requests already filed keep their links while intake is off. --%>
+        <div :if={@follow_up} class="card bg-base-200">
           <div class="card-body gap-3">
             <h2 class="card-title text-base">{gettext("Lost your link?")}</h2>
             <p :if={@resent} id="guest-resend-sent" class="text-sm">

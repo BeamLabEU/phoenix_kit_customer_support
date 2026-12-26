@@ -498,6 +498,47 @@ defmodule PhoenixKitCustomerSupport.GuestRequestsTest do
     end
   end
 
+  describe "with new requests switched off" do
+    setup do: enable()
+
+    defp intake_off do
+      {:ok, _} = Settings.update_boolean_setting(GuestRequests.setting_key(), false)
+      refute GuestRequests.enabled?()
+      assert GuestRequests.follow_up_enabled?()
+    end
+
+    test "existing requests keep their replies, reply emails and link resends" do
+      params = unique_params()
+      {:ok, ticket} = GuestRequests.submit(params)
+      assert_email_sent()
+      {:ok, ticket} = GuestRequests.verify(ticket)
+      intake_off()
+
+      assert {:error, :disabled} = GuestRequests.submit(unique_params())
+
+      assert {:ok, _} = GuestRequests.reply(ticket, %{"content" => "Still waiting"})
+
+      {:ok, _} =
+        PhoenixKitCustomerSupport.create_comment(ticket.uuid, staff_user().uuid, %{
+          "content" => "On it"
+        })
+
+      assert_email_sent(fn email -> email.text_body =~ "/support/requests/" end)
+
+      assert :ok = GuestRequests.resend_links(params["guest_email"])
+      assert_email_sent(fn email -> email.text_body =~ "/support/requests/" end)
+    end
+
+    test "nothing is followed up once the module itself is off" do
+      {:ok, ticket} = GuestRequests.submit(unique_params())
+      {:ok, _} = Settings.update_boolean_setting("customer_support_enabled", false)
+
+      refute GuestRequests.follow_up_enabled?()
+      assert {:error, :disabled} = GuestRequests.reply(ticket, %{"content" => "hello"})
+      assert {:error, :disabled} = GuestRequests.resend_links(ticket.guest_email)
+    end
+  end
+
   describe "resend_links/2" do
     setup do: enable()
 

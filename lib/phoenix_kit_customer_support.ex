@@ -864,7 +864,8 @@ defmodule PhoenixKitCustomerSupport do
     attrs = maybe_calculate_depth(attrs)
 
     repo().transaction(fn ->
-      if Keyword.get(opts, :as_customer, false), do: check_customer_can_comment!(ticket_uuid, user_uuid)
+      if Keyword.get(opts, :as_customer, false),
+        do: check_customer_can_comment!(ticket_uuid, user_uuid)
 
       case %TicketComment{}
            |> TicketComment.changeset(attrs)

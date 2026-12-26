@@ -322,7 +322,9 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
         "ticket" => %{"title" => "For someone", "description" => "x", "user_uuid" => someone.uuid}
       })
 
-      assert [%{title: "For someone"}] = PhoenixKitCustomerSupport.list_tickets(user_uuid: me.uuid)
+      assert [%{title: "For someone"}] =
+               PhoenixKitCustomerSupport.list_tickets(user_uuid: me.uuid)
+
       assert PhoenixKitCustomerSupport.list_tickets(user_uuid: someone.uuid) == []
     end
   end

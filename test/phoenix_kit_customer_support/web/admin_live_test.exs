@@ -211,7 +211,10 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
     test "an open details page leaves for the list when the cleanup deletes the request",
          %{conn: conn} do
       ticket = guest_request()
-      old = DateTime.utc_now() |> DateTime.add(-400 * 86_400, :second) |> DateTime.truncate(:second)
+
+      old =
+        DateTime.utc_now() |> DateTime.add(-400 * 86_400, :second) |> DateTime.truncate(:second)
+
       Repo.update_all(from(t in Ticket, where: t.uuid == ^ticket.uuid), set: [inserted_at: old])
       {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
 

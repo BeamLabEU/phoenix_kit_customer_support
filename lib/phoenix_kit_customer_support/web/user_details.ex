@@ -9,14 +9,17 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
   - Users can only view their own tickets (user_uuid check)
   - Internal notes (is_internal: true) are hidden from users
   - Users cannot change ticket status
+  - A closed ticket takes no more comments (as on the guest page)
   """
   use PhoenixKitWeb, :live_view
 
   import PhoenixKitCustomerSupport.Web.CommentAttachments
+  import PhoenixKitCustomerSupport.Web.ModuleGettext
 
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitCustomerSupport
+  alias PhoenixKitCustomerSupport.Ticket
   alias PhoenixKitCustomerSupport.Uploads
 
   @max_comment_files 3
@@ -133,38 +136,27 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
     current_user = socket.assigns.current_user
     content = Map.get(params, "content", "") |> String.trim()
 
-    if content == "" do
-      {:noreply, put_flash(socket, :error, gettext("Comment cannot be empty"))}
-    else
-      # Files are already consumed via the progress callback; clear errored
-      # entries so they don't linger in the upload UI on next render.
-      socket = maybe_cancel_errored(socket)
+    # Read fresh: the page is not told when staff close the ticket.
+    fresh = PhoenixKitCustomerSupport.get_ticket(ticket.uuid)
 
-      pending_file_uuids =
-        Enum.take(socket.assigns.pending_comment_file_uuids, @max_comment_files)
+    cond do
+      is_nil(fresh) or fresh.user_uuid != current_user.uuid ->
+        {:noreply,
+         socket
+         |> put_flash(:error, gettext("Ticket not found"))
+         |> push_navigate(to: Routes.path("/dashboard/customer-support/tickets"))}
 
-      # Users can only add public comments (is_internal is always false)
-      case PhoenixKitCustomerSupport.create_comment(ticket.uuid, current_user.uuid, %{
-             content: content
-           }) do
-        {:ok, comment} ->
-          # Attach any pending files to the comment
-          Enum.each(pending_file_uuids, fn file_uuid ->
-            PhoenixKitCustomerSupport.add_attachment_to_comment(comment.uuid, file_uuid)
-          end)
+      not Ticket.can_comment?(fresh) ->
+        {:noreply,
+         socket
+         |> put_flash(:error, closed_message())
+         |> reload_ticket()}
 
-          {:noreply,
-           socket
-           |> put_flash(:info, gettext("Comment added"))
-           |> assign(:comment_content, "")
-           |> assign(:pending_comment_file_uuids, [])
-           |> assign(:pending_comment_files, [])
-           |> reload_ticket()
-           |> load_public_comments()}
+      content == "" ->
+        {:noreply, put_flash(socket, :error, gettext("Comment cannot be empty"))}
 
-        {:error, _} ->
-          {:noreply, put_flash(socket, :error, gettext("Failed to add comment"))}
-      end
+      true ->
+        create_comment(socket, ticket, current_user, content)
     end
   end
 
@@ -210,6 +202,40 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
     attachments = PhoenixKitCustomerSupport.list_ticket_attachments(ticket.uuid, preload: [:file])
     assign(socket, :attachments, attachments)
   end
+
+  defp create_comment(socket, ticket, current_user, content) do
+    # Files are already consumed via the progress callback; clear errored
+    # entries so they don't linger in the upload UI on next render.
+    socket = maybe_cancel_errored(socket)
+
+    pending_file_uuids =
+      Enum.take(socket.assigns.pending_comment_file_uuids, @max_comment_files)
+
+    # Users can only add public comments (is_internal is always false)
+    case PhoenixKitCustomerSupport.create_comment(ticket.uuid, current_user.uuid, %{
+           content: content
+         }) do
+      {:ok, comment} ->
+        # Attach any pending files to the comment
+        Enum.each(pending_file_uuids, fn file_uuid ->
+          PhoenixKitCustomerSupport.add_attachment_to_comment(comment.uuid, file_uuid)
+        end)
+
+        {:noreply,
+         socket
+         |> put_flash(:info, gettext("Comment added"))
+         |> assign(:comment_content, "")
+         |> assign(:pending_comment_file_uuids, [])
+         |> assign(:pending_comment_files, [])
+         |> reload_ticket()
+         |> load_public_comments()}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, gettext("Failed to add comment"))}
+    end
+  end
+
+  defp closed_message, do: cs_gettext("This ticket is closed and no longer takes replies.")
 
   defp reload_ticket(socket) do
     ticket =

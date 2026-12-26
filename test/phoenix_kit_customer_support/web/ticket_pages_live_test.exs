@@ -234,6 +234,30 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
       assert render(view) =~ ticket.title
     end
 
+    test "a closed ticket offers no comment form", %{conn: conn, me: me} do
+      {:ok, ticket} = PhoenixKitCustomerSupport.close_ticket(ticket_fixture(me), me)
+      {:ok, view, _html} = live(conn, "/dashboard/customer-support/tickets/#{ticket.uuid}")
+
+      refute has_element?(view, "#add-comment-form")
+      assert has_element?(view, "#ticket-closed-note")
+    end
+
+    test "a comment sent after staff closed the ticket is refused", %{conn: conn, me: me} do
+      ticket = ticket_fixture(me)
+      {:ok, view, _html} = live(conn, "/dashboard/customer-support/tickets/#{ticket.uuid}")
+
+      # Closed by staff while the customer's page was open.
+      {:ok, _} = PhoenixKitCustomerSupport.close_ticket(ticket, user_fixture())
+
+      view
+      |> element("#add-comment-form")
+      |> render_submit(%{"comment" => %{"content" => "One more thing"}})
+
+      assert has_element?(view, "#flash-error")
+      assert PhoenixKitCustomerSupport.list_public_comments(ticket.uuid) == []
+      assert has_element?(view, "#ticket-closed-note")
+    end
+
     test "an unusable page param falls back to the first page", %{conn: conn, me: me} do
       ticket = ticket_fixture(me)
       {:ok, _view, html} = live(conn, "/dashboard/customer-support/tickets?page=abc&status[x]=y")

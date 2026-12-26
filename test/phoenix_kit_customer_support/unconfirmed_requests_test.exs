@@ -160,6 +160,15 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
       refute dump =~ ticket.title
     end
 
+    test "announces the delete to staff pages" do
+      ticket = guest_request()
+      PhoenixKitCustomerSupport.Events.subscribe_to_all()
+
+      {:ok, _} = UnconfirmedRequests.delete(ticket)
+
+      assert_receive {:ticket_deleted, %Ticket{uuid: uuid}} when uuid == ticket.uuid
+    end
+
     test "never deletes a confirmed or account ticket" do
       confirmed = confirmed_guest_request(0)
       account = account_ticket(0)
@@ -208,6 +217,22 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
       # The cached setting outlives the sandbox: leave it off for other tests.
       {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), false)
       {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
+    end
+
+    test "a run that deletes something tells staff pages once; an empty run says nothing" do
+      PhoenixKitCustomerSupport.Events.subscribe_to_all()
+      _old = guest_request(400)
+      _other = guest_request(400)
+      # The two submissions announced themselves.
+      assert_receive :unconfirmed_changed
+      assert_receive :unconfirmed_changed
+
+      assert {:ok, 2} = UnconfirmedRequests.purge_older_than(90)
+      assert_receive :unconfirmed_changed
+      refute_receive :unconfirmed_changed, 50
+
+      assert {:ok, 0} = UnconfirmedRequests.purge_older_than(90)
+      refute_receive :unconfirmed_changed, 50
     end
 
     test "keeps an old unconfirmed request that staff worked on" do

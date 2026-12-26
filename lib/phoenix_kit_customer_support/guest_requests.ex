@@ -193,6 +193,8 @@ defmodule PhoenixKitCustomerSupport.GuestRequests do
     |> case do
       {:ok, ticket} ->
         GuestNotifier.request_received(ticket, access_url(ticket))
+        # Staff see it only in the Unconfirmed view (and its count).
+        Events.broadcast_unconfirmed_changed()
         {:ok, ticket}
 
       error ->

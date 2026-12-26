@@ -20,6 +20,11 @@ defmodule PhoenixKitCustomerSupport.Events do
   - `{:ticket_assigned, ticket, old_assignee_uuid, new_assignee_uuid}` - Assignment change
   - `{:ticket_priority_changed, ticket, old_priority, new_priority}` - Priority change
   - `{:tickets_bulk_updated, tickets, changes}` - Bulk update operation
+  - `{:ticket_deleted, ticket}` - Ticket deleted (an unconfirmed guest
+    request deleted by staff)
+  - `:unconfirmed_changed` - The set of unconfirmed guest requests changed
+    without a per-ticket event (a request filed, the daily cleanup); sent on
+    the admin topic only, carries no data (guest details are not broadcast)
 
   ### Comment Events
   - `{:comment_created, comment, ticket}` - Public comment added
@@ -186,6 +191,24 @@ defmodule PhoenixKitCustomerSupport.Events do
     |> Enum.each(fn {user_uuid, owned_tickets} ->
       broadcast_user(user_uuid, {:tickets_bulk_updated, owned_tickets, changes})
     end)
+  end
+
+  @doc """
+  Broadcasts ticket deleted event. A subscriber holding the ticket drops it
+  (the Details page leaves for the list).
+  """
+  def broadcast_ticket_deleted(ticket) do
+    message = {:ticket_deleted, ticket}
+    broadcast(@all_topic, message)
+    broadcast_user(ticket.user_uuid, message)
+    broadcast(ticket_topic(ticket.uuid), message)
+  end
+
+  @doc """
+  Broadcasts that the unconfirmed guest requests changed (admin topic only).
+  """
+  def broadcast_unconfirmed_changed do
+    broadcast(@all_topic, :unconfirmed_changed)
   end
 
   # ============================================================================

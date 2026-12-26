@@ -152,6 +152,58 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       refute has_element?(view, "#delete-unconfirmed-#{ticket.uuid}")
     end
 
+    test "another staff member's list and badge follow a delete made elsewhere",
+         %{conn: conn} do
+      ticket = guest_request()
+      {:ok, unconfirmed, _} = live(conn, "/admin/customer-support/tickets?view=unconfirmed")
+      {:ok, normal, _} = live(conn, "/admin/customer-support/tickets")
+      assert has_element?(unconfirmed, "#delete-unconfirmed-#{ticket.uuid}")
+      before = unconfirmed_count(normal)
+
+      {:ok, _} = UnconfirmedRequests.delete(ticket)
+
+      refute has_element?(unconfirmed, "#delete-unconfirmed-#{ticket.uuid}")
+      assert unconfirmed_count(normal) == before - 1
+    end
+
+    test "a request filed meanwhile shows up in an open unconfirmed view and badge",
+         %{conn: conn} do
+      {:ok, unconfirmed, _} = live(conn, "/admin/customer-support/tickets?view=unconfirmed")
+      {:ok, normal, _} = live(conn, "/admin/customer-support/tickets")
+      before = unconfirmed_count(normal)
+
+      ticket = guest_request()
+
+      assert has_element?(unconfirmed, "#delete-unconfirmed-#{ticket.uuid}")
+      assert unconfirmed_count(normal) == before + 1
+    end
+
+    test "an open details page leaves for the list when the request is deleted elsewhere",
+         %{conn: conn} do
+      ticket = guest_request()
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
+
+      {:ok, _} = UnconfirmedRequests.delete(ticket)
+
+      {path, flash} = assert_redirect(view)
+      assert path =~ ~r{/admin/customer-support/tickets$}
+      assert flash["error"]
+    end
+
+    test "a status click on a request deleted unseen leaves for the list instead of crashing",
+         %{conn: conn} do
+      ticket = guest_request()
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
+
+      # Deleted without a broadcast reaching this page.
+      Repo.delete!(Repo.get!(Ticket, ticket.uuid))
+
+      render_click(view, "change_status", %{"status" => "in_progress"})
+      {path, flash} = assert_redirect(view)
+      assert path =~ ~r{/admin/customer-support/tickets$}
+      assert flash["error"]
+    end
+
     test "a crafted event cannot delete or confirm anything else", %{conn: conn, staff: staff} do
       account = account_ticket(staff)
       {:ok, confirmed} = GuestRequests.verify(guest_request())

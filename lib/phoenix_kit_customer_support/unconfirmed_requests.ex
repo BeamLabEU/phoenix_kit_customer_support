@@ -190,6 +190,7 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
     |> case do
       {:ok, ticket} ->
         log(ticket, "customer_support.guest_request_deleted", opts)
+        Events.broadcast_ticket_deleted(ticket)
         {:ok, ticket}
 
       {:error, reason} ->
@@ -244,6 +245,8 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
         resource_type: "ticket",
         metadata: %{"count" => count, "older_than_days" => days}
       )
+
+      Events.broadcast_unconfirmed_changed()
     end
 
     {:ok, count}

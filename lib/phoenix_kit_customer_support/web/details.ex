@@ -161,6 +161,8 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
       {:error, _} ->
         {:noreply, put_flash(socket, :error, cs_gettext("Failed to update status"))}
     end
+  rescue
+    Ecto.StaleEntryError -> {:noreply, ticket_gone(socket)}
   end
 
   @impl true
@@ -184,6 +186,8 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
       {:error, _} ->
         {:noreply, put_flash(socket, :error, cs_gettext("Failed to assign ticket"))}
     end
+  rescue
+    Ecto.StaleEntryError -> {:noreply, ticket_gone(socket)}
   end
 
   @impl true
@@ -281,6 +285,14 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
     end
   end
 
+  # Deleted by another staff member (an unconfirmed guest request).
+  @impl true
+  def handle_info({:ticket_deleted, ticket}, socket) do
+    if ticket.uuid == socket.assigns.ticket.uuid,
+      do: {:noreply, ticket_gone(socket)},
+      else: {:noreply, socket}
+  end
+
   @impl true
   def handle_info({:ticket_status_changed, ticket, _old_status, _new_status}, socket) do
     if ticket.uuid == socket.assigns.ticket.uuid do
@@ -329,6 +341,12 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
   end
 
   # Private functions
+
+  defp ticket_gone(socket) do
+    socket
+    |> put_flash(:error, cs_gettext("This ticket has been deleted."))
+    |> push_navigate(to: Routes.path("/admin/customer-support/tickets"))
+  end
 
   # The status as staff read it (the stored key is English and lower-case).
   defp status_label("open"), do: cs_pgettext("ticket status", "Open")

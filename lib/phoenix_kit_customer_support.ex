@@ -402,7 +402,14 @@ defmodule PhoenixKitCustomerSupport do
       {:ok, %Ticket{}}
   """
   def delete_ticket(%Ticket{} = ticket) do
-    repo().delete(ticket)
+    case repo().delete(ticket) do
+      {:ok, deleted} ->
+        Events.broadcast_ticket_deleted(deleted)
+        {:ok, deleted}
+
+      error ->
+        error
+    end
   end
 
   @doc """

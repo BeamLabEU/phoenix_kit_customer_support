@@ -201,6 +201,17 @@ defmodule PhoenixKitCustomerSupport.Web.List do
     {:noreply, socket}
   end
 
+  # An unconfirmed request deleted by another staff member.
+  def handle_info({:ticket_deleted, _ticket}, socket), do: {:noreply, refresh_lists(socket)}
+
+  # A guest filed a request or the cleanup ran: only the unconfirmed view
+  # and its count are affected.
+  def handle_info(:unconfirmed_changed, socket) do
+    if unconfirmed_view?(socket),
+      do: {:noreply, refresh_lists(socket)},
+      else: {:noreply, assign(socket, :unconfirmed_count, UnconfirmedRequests.count())}
+  end
+
   # In the unconfirmed view any change may take a row out of it (moved to an
   # account, confirmed elsewhere): reload rather than patch the row.
   def handle_info({event, _ticket}, %{assigns: %{view: "unconfirmed"}} = socket)

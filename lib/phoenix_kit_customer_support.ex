@@ -633,6 +633,39 @@ defmodule PhoenixKitCustomerSupport do
   end
 
   @doc """
+  The staff Edit form's save: updates the title and description and applies
+  an assignee change in one transaction, so a refused assignment leaves
+  nothing half-saved. `assignee` is the selected uuid, `""` for
+  Unassigned, or `nil` to leave the assignee alone; an unchanged assignee
+  writes no history. The assignee goes through `assign_ticket/3` /
+  `unassign_ticket/2`, so the change is recorded in the status history. The
+  status is never taken from here (`attrs` other than title and
+  description are ignored).
+  """
+  def edit_ticket(%Ticket{} = ticket, attrs, assignee, changed_by) do
+    content = attrs |> ensure_string_keys() |> Map.take(["title", "description"])
+
+    repo().transaction(fn ->
+      with {:ok, updated} <- update_ticket(ticket, content),
+           {:ok, updated} <- change_assignee(updated, assignee, changed_by) do
+        updated
+      else
+        {:error, reason} -> repo().rollback(reason)
+      end
+    end)
+  end
+
+  defp change_assignee(ticket, nil, _actor), do: {:ok, ticket}
+  defp change_assignee(%Ticket{assigned_to_uuid: nil} = ticket, "", _actor), do: {:ok, ticket}
+  defp change_assignee(ticket, "", actor), do: unassign_ticket(ticket, actor)
+  defp change_assignee(%Ticket{assigned_to_uuid: uuid} = ticket, uuid, _actor), do: {:ok, ticket}
+
+  defp change_assignee(ticket, uuid, actor) when is_binary(uuid),
+    do: assign_ticket(ticket, uuid, actor)
+
+  defp change_assignee(ticket, _other, _actor), do: {:ok, ticket}
+
+  @doc """
   Removes a ticket's assignee, recorded in the status history like an
   assignment (`from == to`, note "Unassigned") and broadcast as
   `{:ticket_assigned, ticket, old_assignee_uuid, nil}`. The status is left

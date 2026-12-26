@@ -400,6 +400,26 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
       assert entry.changed_by_uuid == me.uuid
     end
 
+    test "a refused assignment saves nothing", %{conn: conn} do
+      ticket = ticket_fixture(user_fixture())
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}/edit")
+
+      view
+      |> element("form[phx-submit=save]")
+      |> render_submit(%{
+        "ticket" => %{
+          "title" => "Retitled",
+          "description" => "Body",
+          "assigned_to_uuid" => Ecto.UUID.generate()
+        }
+      })
+
+      saved = Repo.get!(Ticket, ticket.uuid)
+      assert saved.title == ticket.title
+      assert saved.assigned_to_uuid == nil
+      assert history(ticket) == []
+    end
+
     test "choosing Unassigned removes the assignee and records it", %{conn: conn, me: me} do
       assignee = user_fixture()
 

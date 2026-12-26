@@ -76,19 +76,21 @@ defmodule PhoenixKitCustomerSupport.Web.Edit do
   end
 
   defp save_ticket(socket, :edit, params) do
-    # Only what the form holds; the changeset also casts the customer, the
-    # slug, the status, the status dates and metadata.
-    content = Map.take(params, ["title", "description"])
-    ticket = socket.assigns.ticket
+    # Only the title, the description and the assignee are taken (the
+    # changeset also casts the customer, the slug, the status, the status
+    # dates and metadata); all in one transaction.
+    case PhoenixKitCustomerSupport.edit_ticket(
+           socket.assigns.ticket,
+           params,
+           Map.get(params, "assigned_to_uuid"),
+           socket.assigns.current_user
+         ) do
+      {:ok, updated} ->
+        {:noreply,
+         socket
+         |> put_flash(:info, "Ticket updated successfully")
+         |> push_navigate(to: Routes.path("/admin/customer-support/tickets/#{updated.uuid}"))}
 
-    with {:ok, updated} <- PhoenixKitCustomerSupport.update_ticket(ticket, content),
-         {:ok, updated} <-
-           change_assignee(updated, Map.get(params, "assigned_to_uuid"), socket.assigns.current_user) do
-      {:noreply,
-       socket
-       |> put_flash(:info, "Ticket updated successfully")
-       |> push_navigate(to: Routes.path("/admin/customer-support/tickets/#{updated.uuid}"))}
-    else
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, :form, to_form(changeset))}
 
@@ -101,21 +103,6 @@ defmodule PhoenixKitCustomerSupport.Web.Edit do
       Logger.error("Ticket save failed: #{Exception.message(e)}")
       {:noreply, put_flash(socket, :error, "Something went wrong. Please try again.")}
   end
-
-  # A field the form did not send leaves the assignee alone.
-  defp change_assignee(ticket, nil, _actor), do: {:ok, ticket}
-
-  defp change_assignee(%Ticket{assigned_to_uuid: nil} = ticket, "", _actor), do: {:ok, ticket}
-
-  defp change_assignee(ticket, "", actor),
-    do: PhoenixKitCustomerSupport.unassign_ticket(ticket, actor)
-
-  defp change_assignee(%Ticket{assigned_to_uuid: uuid} = ticket, uuid, _actor), do: {:ok, ticket}
-
-  defp change_assignee(ticket, uuid, actor) when is_binary(uuid),
-    do: PhoenixKitCustomerSupport.assign_ticket(ticket, uuid, actor)
-
-  defp change_assignee(ticket, _other, _actor), do: {:ok, ticket}
 
   # The current assignee is always an option: someone the staff query misses
   # (a custom role, an account beyond its page) would otherwise be dropped

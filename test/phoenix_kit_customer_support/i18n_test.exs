@@ -47,6 +47,20 @@ defmodule PhoenixKitCustomerSupport.I18nTest do
     end
   end
 
+  describe "the Open status" do
+    test "ru reads the status singular and the list heading plural" do
+      Gettext.put_locale(CustomerSupportGettext, "ru")
+
+      assert Gettext.pgettext(CustomerSupportGettext, "ticket status", "Open") == "Открыт"
+      assert Gettext.gettext(CustomerSupportGettext, "Open") == "Открытые"
+    end
+
+    test "et has the status translated too" do
+      Gettext.put_locale(CustomerSupportGettext, "et")
+      assert Gettext.pgettext(CustomerSupportGettext, "ticket status", "Open") == "Avatud"
+    end
+  end
+
   describe "Tab.localized_label/1 against the module's catalogue" do
     test "ru locale resolves the parent 'Customer Support' tab to 'Поддержка клиентов'" do
       Gettext.put_locale(CustomerSupportGettext, "ru")

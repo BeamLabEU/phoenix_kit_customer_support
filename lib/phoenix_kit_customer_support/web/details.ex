@@ -331,7 +331,7 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
   # Private functions
 
   # The status as staff read it (the stored key is English and lower-case).
-  defp status_label("open"), do: cs_gettext("Open")
+  defp status_label("open"), do: cs_pgettext("ticket status", "Open")
   defp status_label("in_progress"), do: cs_gettext("In Progress")
   defp status_label("resolved"), do: cs_gettext("Resolved")
   defp status_label("closed"), do: cs_gettext("Closed")

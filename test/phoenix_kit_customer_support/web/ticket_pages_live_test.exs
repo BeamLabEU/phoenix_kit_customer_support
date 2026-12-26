@@ -45,6 +45,17 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
     ticket
   end
 
+  defp history(ticket) do
+    import Ecto.Query
+
+    Repo.all(
+      from(h in PhoenixKitCustomerSupport.TicketStatusHistory,
+        where: h.ticket_uuid == ^ticket.uuid,
+        order_by: [asc: h.inserted_at]
+      )
+    )
+  end
+
   defp occurrences(html, text), do: length(String.split(html, text)) - 1
 
   describe "admin details" do
@@ -305,6 +316,70 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
       saved = Repo.get!(Ticket, ticket.uuid)
       assert saved.title == "Fixed typo"
       assert saved.assigned_to_uuid == assignee.uuid
+    end
+
+    test "the form has no Status select and a crafted status is ignored", %{conn: conn} do
+      ticket = ticket_fixture(user_fixture())
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}/edit")
+
+      refute has_element?(view, "select[name='ticket[status]']")
+
+      view
+      |> element("form[phx-submit=save]")
+      |> render_submit(%{
+        "ticket" => %{"title" => "Same", "description" => "Body", "status" => "closed"}
+      })
+
+      saved = Repo.get!(Ticket, ticket.uuid)
+      assert saved.title == "Same"
+      assert saved.status == "open"
+      assert saved.closed_at == nil
+    end
+
+    test "a new assignee goes through assign_ticket and is recorded in the history",
+         %{conn: conn, me: me} do
+      ticket = ticket_fixture(user_fixture())
+      assignee = user_fixture()
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}/edit")
+
+      view
+      |> element("form[phx-submit=save]")
+      |> render_submit(%{
+        "ticket" => %{
+          "title" => ticket.title,
+          "description" => "Body",
+          "assigned_to_uuid" => assignee.uuid
+        }
+      })
+
+      saved = Repo.get!(Ticket, ticket.uuid)
+      assert saved.assigned_to_uuid == assignee.uuid
+      # As on the Details page: an open ticket moves to in progress.
+      assert saved.status == "in_progress"
+
+      assert [entry] = history(ticket)
+      assert entry.reason == "Assigned to #{assignee.email}"
+      assert entry.changed_by_uuid == me.uuid
+    end
+
+    test "choosing Unassigned removes the assignee and records it", %{conn: conn, me: me} do
+      assignee = user_fixture()
+
+      {:ok, ticket} =
+        PhoenixKitCustomerSupport.assign_ticket(ticket_fixture(user_fixture()), assignee.uuid, me)
+
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}/edit")
+
+      view
+      |> element("form[phx-submit=save]")
+      |> render_submit(%{
+        "ticket" => %{"title" => ticket.title, "description" => "Body", "assigned_to_uuid" => ""}
+      })
+
+      saved = Repo.get!(Ticket, ticket.uuid)
+      assert saved.assigned_to_uuid == nil
+      assert saved.status == "in_progress"
+      assert Enum.any?(history(ticket), &(&1.reason == "Unassigned"))
     end
   end
 end

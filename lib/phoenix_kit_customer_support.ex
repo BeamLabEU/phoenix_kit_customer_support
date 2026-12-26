@@ -625,6 +625,39 @@ defmodule PhoenixKitCustomerSupport do
     end)
   end
 
+  @doc """
+  Removes a ticket's assignee, recorded in the status history like an
+  assignment (`from == to`, note "Unassigned") and broadcast as
+  `{:ticket_assigned, ticket, old_assignee_uuid, nil}`. The status is left
+  as it is. An unassigned ticket is returned unchanged.
+  """
+  def unassign_ticket(%Ticket{assigned_to_uuid: nil} = ticket, _changed_by), do: {:ok, ticket}
+
+  def unassign_ticket(%Ticket{} = ticket, changed_by) do
+    changed_by_uuid = get_user_uuid(changed_by)
+    old_assignee_uuid = ticket.assigned_to_uuid
+
+    repo().transaction(fn ->
+      case update_ticket(ticket, %{assigned_to_uuid: nil}) do
+        {:ok, updated_ticket} ->
+          create_status_history(
+            ticket.uuid,
+            changed_by_uuid,
+            ticket.status,
+            ticket.status,
+            "Unassigned"
+          )
+
+          Events.broadcast_ticket_assigned(updated_ticket, old_assignee_uuid, nil)
+
+          updated_ticket
+
+        {:error, changeset} ->
+          repo().rollback(changeset)
+      end
+    end)
+  end
+
   defp describe_user(user_uuid) when is_binary(user_uuid) do
     case repo().get(PhoenixKit.Users.Auth.User, user_uuid) do
       %{email: email} -> email

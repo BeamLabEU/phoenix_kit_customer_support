@@ -3,9 +3,12 @@ defmodule PhoenixKitCustomerSupport.Web.New do
   LiveView for creating new support tickets from admin panel.
 
   Staff create a ticket with a title, a description and optional file
-  attachments.
+  attachments. The ticket is filed under the staff member's own account
+  (there is no customer picker).
   """
   use PhoenixKitWeb, :live_view
+
+  import PhoenixKitCustomerSupport.Web.ModuleGettext
 
   require Logger
 
@@ -131,15 +134,9 @@ defmodule PhoenixKitCustomerSupport.Web.New do
     socket = maybe_cancel_errored(socket)
     pending_file_uuids = Enum.take(socket.assigns.pending_file_uuids, @max_files)
 
-    # Determine the user for the ticket
-    # If admin is creating for a specific user, use that user_uuid
-    # Otherwise use admin's own uuid
-    user_uuid =
-      case params["user_uuid"] do
-        nil -> current_user.uuid
-        "" -> current_user.uuid
-        uuid -> uuid
-      end
+    # Staff file the ticket under their own account: the form has no
+    # customer field, and a crafted `user_uuid` is not taken.
+    user_uuid = current_user.uuid
 
     params = Map.take(params, @form_fields)
 

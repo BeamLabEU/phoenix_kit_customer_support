@@ -310,6 +310,20 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
       assert ticket.slug == "from-staff"
       assert ticket.closed_at == nil
     end
+
+    test "the staff form files the ticket under the staff member, not a crafted user",
+         %{conn: conn, me: me} do
+      someone = user_fixture()
+      {:ok, view, html} = live(conn, "/admin/customer-support/tickets/new")
+      refute html =~ "on behalf of"
+
+      render_submit(view, "save", %{
+        "ticket" => %{"title" => "For someone", "description" => "x", "user_uuid" => someone.uuid}
+      })
+
+      assert [%{title: "For someone"}] = PhoenixKitCustomerSupport.list_tickets(user_uuid: me.uuid)
+      assert PhoenixKitCustomerSupport.list_tickets(user_uuid: someone.uuid) == []
+    end
   end
 
   describe "edit" do

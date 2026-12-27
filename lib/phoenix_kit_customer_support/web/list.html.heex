@@ -1,15 +1,15 @@
 <div class="container flex-col mx-auto px-4 py-6">
   <.admin_page_header
     back={PhoenixKit.Utils.Routes.path("/admin")}
-    title="Support Tickets"
-    subtitle="Manage customer support requests"
+    title={cs_gettext("Support Tickets")}
+    subtitle={cs_gettext("Manage customer support requests")}
   >
     <:actions>
       <.link
         navigate={PhoenixKit.Utils.Routes.path("/admin/customer-support/tickets/new")}
         class="btn btn-primary"
       >
-        <.icon name="hero-plus" class="h-5 w-5" /> New Ticket
+        <.icon name="hero-plus" class="h-5 w-5" /> {cs_gettext("New Ticket")}
       </.link>
     </:actions>
   </.admin_page_header>
@@ -21,8 +21,8 @@
       rounded="xl"
       color="primary"
       value={@stats.total}
-      title="Total"
-      subtitle="All support requests"
+      title={cs_gettext("Total")}
+      subtitle={cs_gettext("All support requests")}
     >
       <:icon>
         <.icon name="hero-list-bullet" class="w-5 h-5" />
@@ -34,8 +34,8 @@
       rounded="xl"
       color="info"
       value={@stats.open}
-      title="Open"
-      subtitle="Awaiting response"
+      title={cs_gettext("Open")}
+      subtitle={cs_gettext("Awaiting response")}
     >
       <:icon>
         <.icon name="hero-inbox" class="w-5 h-5" />
@@ -47,8 +47,8 @@
       rounded="xl"
       color="warning"
       value={@stats.in_progress}
-      title="In Progress"
-      subtitle="Being worked on"
+      title={cs_gettext("In Progress")}
+      subtitle={cs_gettext("Being worked on")}
     >
       <:icon>
         <.icon name="hero-clock" class="w-5 h-5" />
@@ -60,8 +60,8 @@
       rounded="xl"
       color="success"
       value={@stats.resolved}
-      title="Resolved"
-      subtitle="Solution provided"
+      title={cs_gettext("Resolved")}
+      subtitle={cs_gettext("Solution provided")}
     >
       <:icon>
         <.icon name="hero-check-circle" class="w-5 h-5" />
@@ -73,13 +73,48 @@
       rounded="xl"
       color="neutral"
       value={@stats.closed}
-      title="Closed"
-      subtitle="No further action"
+      title={gettext("Closed")}
+      subtitle={cs_gettext("No further action")}
     >
       <:icon>
         <.icon name="hero-archive-box" class="w-5 h-5" />
       </:icon>
     </PhoenixKitWeb.Components.Core.StatCard.stat_card>
+  </div>
+
+  <%!-- Normal queue vs. unconfirmed guest requests --%>
+  <div
+    :if={@view == "unconfirmed" or @unconfirmed_count > 0 or @guest_requests_enabled}
+    role="tablist"
+    class="tabs tabs-box mb-4 w-fit"
+    id="ticket-views"
+  >
+    <.link
+      patch={PhoenixKitCustomerSupport.Paths.tickets_path()}
+      role="tab"
+      id="ticket-view-all"
+      class={["tab", @view != "unconfirmed" && "tab-active"]}
+    >
+      {cs_gettext("Tickets")}
+    </.link>
+    <.link
+      patch={PhoenixKitCustomerSupport.Paths.tickets_path() <> "?view=unconfirmed"}
+      role="tab"
+      id="ticket-view-unconfirmed"
+      class={["tab gap-2", @view == "unconfirmed" && "tab-active"]}
+    >
+      {cs_gettext("Unconfirmed")}
+      <span id="unconfirmed-count" class="badge badge-sm badge-warning">{@unconfirmed_count}</span>
+    </.link>
+  </div>
+
+  <div :if={@view == "unconfirmed"} id="unconfirmed-notice" class="alert mb-4 text-sm">
+    <.icon name="hero-envelope" class="w-5 h-5" />
+    <span>
+      {cs_gettext(
+        "Requests without an account whose sender has not opened the confirmation link yet. They stay out of the ticket list and counts until confirmed. Confirm one to move it into the ticket list, or delete it."
+      )}
+    </span>
   </div>
 
   <%!-- Loading --%>
@@ -99,16 +134,17 @@
             fn ticket ->
               [
                 %{
-                  label: "Customer",
+                  label: cs_gettext("Customer"),
                   value:
-                    (ticket.user && ticket.user.email) || ticket.guest_email || "Unknown"
+                    (ticket.user && ticket.user.email) || ticket.guest_email || gettext("Unknown")
                 },
                 %{
-                  label: "Assigned",
-                  value: (ticket.assigned_to && ticket.assigned_to.email) || "Unassigned"
+                  label: cs_gettext("Assigned"),
+                  value:
+                    (ticket.assigned_to && ticket.assigned_to.email) || cs_gettext("Unassigned")
                 },
                 %{
-                  label: "Created",
+                  label: gettext("Created"),
                   value: Calendar.strftime(ticket.inserted_at, "%b %d, %Y")
                 }
               ]
@@ -116,11 +152,14 @@
           }
         >
           <:toolbar_title>
-            <span class="text-sm text-base-content/60">{@total_count} tickets</span>
+            <span class="text-sm text-base-content/60">
+              {cs_ngettext("%{count} ticket", "%{count} tickets", @total_count)}
+            </span>
           </:toolbar_title>
 
           <:toolbar_actions>
             <form
+              id="ticket-filters"
               phx-change="filter"
               phx-submit="filter"
               class="flex flex-wrap items-center gap-2"
@@ -129,33 +168,35 @@
                 type="text"
                 name="search[query]"
                 value={@search_query}
-                placeholder="Search tickets..."
+                placeholder={cs_gettext("Search tickets...")}
                 class="input input-sm w-44 sm:w-56"
                 phx-debounce="300"
               />
-              <label class="select select-sm w-36">
+              <label :if={@view != "unconfirmed"} class="select select-sm w-36">
                 <select name="filters[status]">
-                  <option value="">All Statuses</option>
-                  <option value="open" selected={@status_filter == "open"}>Open</option>
+                  <option value="">{cs_gettext("All Statuses")}</option>
+                  <option value="open" selected={@status_filter == "open"}>{cs_gettext("Open")}</option>
                   <option value="in_progress" selected={@status_filter == "in_progress"}>
-                    In Progress
+                    {cs_gettext("In Progress")}
                   </option>
                   <option value="resolved" selected={@status_filter == "resolved"}>
-                    Resolved
+                    {cs_gettext("Resolved")}
                   </option>
-                  <option value="closed" selected={@status_filter == "closed"}>Closed</option>
+                  <option value="closed" selected={@status_filter == "closed"}>
+                    {gettext("Closed")}
+                  </option>
                 </select>
               </label>
-              <label class="select select-sm w-36">
+              <label :if={@view != "unconfirmed"} class="select select-sm w-36">
                 <select name="filters[assigned_to]">
-                  <option value="">All Assigned</option>
+                  <option value="">{cs_gettext("All Assigned")}</option>
                   <option value="unassigned" selected={@assigned_to_filter == "unassigned"}>
-                    Unassigned
+                    {cs_gettext("Unassigned")}
                   </option>
                 </select>
               </label>
               <button type="button" phx-click="clear_filters" class="btn btn-sm btn-ghost">
-                Clear
+                {gettext("Clear")}
               </button>
             </form>
           </:toolbar_actions>
@@ -165,13 +206,17 @@
               <div class="font-medium text-sm leading-snug">{ticket.title}</div>
               <%= case ticket.status do %>
                 <% "open" -> %>
-                  <span class="badge badge-info whitespace-nowrap shrink-0">Open</span>
+                  <span class="badge badge-info whitespace-nowrap shrink-0">{cs_gettext("Open")}</span>
                 <% "in_progress" -> %>
-                  <span class="badge badge-warning whitespace-nowrap shrink-0">In Progress</span>
+                  <span class="badge badge-warning whitespace-nowrap shrink-0">
+                    {cs_gettext("In Progress")}
+                  </span>
                 <% "resolved" -> %>
-                  <span class="badge badge-success whitespace-nowrap shrink-0">Resolved</span>
+                  <span class="badge badge-success whitespace-nowrap shrink-0">
+                    {cs_gettext("Resolved")}
+                  </span>
                 <% "closed" -> %>
-                  <span class="badge whitespace-nowrap shrink-0">Closed</span>
+                  <span class="badge whitespace-nowrap shrink-0">{gettext("Closed")}</span>
               <% end %>
             </div>
           </:card_header>
@@ -195,27 +240,54 @@
             >
               <.icon name="hero-pencil" class="w-3 h-3" /> {gettext("Edit")}
             </.link>
+            <button
+              :if={@view == "unconfirmed"}
+              type="button"
+              phx-click="confirm_unconfirmed"
+              data-confirm={
+                cs_gettext(
+                  "Confirm this request? Its sender has not proved they own this email address, and replies will be mailed to it."
+                )
+              }
+              phx-value-uuid={ticket.uuid}
+              class="btn btn-xs btn-primary"
+            >
+              <.icon name="hero-check" class="w-3 h-3" /> {cs_gettext("Confirm request")}
+            </button>
+            <button
+              :if={@view == "unconfirmed"}
+              type="button"
+              phx-click="delete_unconfirmed"
+              phx-value-uuid={ticket.uuid}
+              class="btn btn-xs btn-outline btn-error ml-auto"
+              data-confirm={cs_gettext("Delete this unconfirmed request? This cannot be undone.")}
+              data-pk-confirm-label={cs_gettext("Delete request")}
+              data-pk-confirm-cancel={gettext("Cancel")}
+              data-pk-confirm-danger=""
+            >
+              <.icon name="hero-trash" class="w-3 h-3" /> {gettext("Delete")}
+            </button>
           </:card_actions>
 
           <.table_default_header>
             <.table_default_row>
               <.table_default_header_cell class="w-[38%] lg:w-[28%]">
-                Ticket
+                {cs_gettext("Ticket")}
               </.table_default_header_cell>
               <.table_default_header_cell class="w-[26%] lg:w-[20%]">
-                Customer
+                {cs_gettext("Customer")}
               </.table_default_header_cell>
               <.table_default_header_cell class="hidden lg:table-cell lg:w-[17%]">
-                Assigned To
+                {cs_gettext("Assigned To")}
               </.table_default_header_cell>
               <.table_default_header_cell class="w-[14%]">
-                Status
+                {gettext("Status")}
               </.table_default_header_cell>
               <.table_default_header_cell class="w-[12%]">
-                Created
+                {gettext("Created")}
               </.table_default_header_cell>
               <.table_default_header_cell class="w-[10%] lg:w-[9%]">
-                Actions
+                {gettext("Actions")}
               </.table_default_header_cell>
             </.table_default_row>
           </.table_default_header>
@@ -224,12 +296,18 @@
               <.table_default_row hover={false}>
                 <.table_default_cell colspan={6} class="text-center py-12 text-base-content/70">
                   <.icon name="hero-ticket" class="h-10 w-10 mx-auto text-base-content/30 mb-2" />
-                  <div class="font-medium">No tickets found</div>
+                  <div class="font-medium">
+                    {if @view == "unconfirmed",
+                      do: cs_gettext("No unconfirmed requests"),
+                      else: cs_gettext("No tickets found")}
+                  </div>
                   <div class="text-sm">
-                    <%= if @status_filter || @search_query do %>
-                      Try adjusting your filters or search query.
-                    <% else %>
-                      Create your first ticket to get started.
+                    <%= cond do %>
+                      <% @status_filter || @search_query -> %>
+                        {cs_gettext("Try adjusting your filters or search query.")}
+                      <% @view == "unconfirmed" -> %>
+                      <% true -> %>
+                        {cs_gettext("Create your first ticket to get started.")}
                     <% end %>
                   </div>
                 </.table_default_cell>
@@ -256,7 +334,7 @@
                         <span class="text-sm truncate min-w-0 flex-1">{ticket.guest_email}</span>
                       </div>
                     <% else %>
-                      <span class="text-base-content/50">Unknown</span>
+                      <span class="text-base-content/50">{gettext("Unknown")}</span>
                     <% end %>
                   <% end %>
                 </.table_default_cell>
@@ -264,19 +342,23 @@
                   <%= if ticket.assigned_to do %>
                     <span class="text-sm truncate block">{ticket.assigned_to.email}</span>
                   <% else %>
-                    <span class="badge badge-ghost">Unassigned</span>
+                    <span class="badge badge-ghost">{cs_gettext("Unassigned")}</span>
                   <% end %>
                 </.table_default_cell>
                 <.table_default_cell>
                   <%= case ticket.status do %>
                     <% "open" -> %>
-                      <span class="badge badge-info whitespace-nowrap">Open</span>
+                      <span class="badge badge-info whitespace-nowrap">{cs_gettext("Open")}</span>
                     <% "in_progress" -> %>
-                      <span class="badge badge-warning whitespace-nowrap">In Progress</span>
+                      <span class="badge badge-warning whitespace-nowrap">
+                        {cs_gettext("In Progress")}
+                      </span>
                     <% "resolved" -> %>
-                      <span class="badge badge-success whitespace-nowrap">Resolved</span>
+                      <span class="badge badge-success whitespace-nowrap">
+                        {cs_gettext("Resolved")}
+                      </span>
                     <% "closed" -> %>
-                      <span class="badge whitespace-nowrap">Closed</span>
+                      <span class="badge whitespace-nowrap">{gettext("Closed")}</span>
                   <% end %>
                 </.table_default_cell>
                 <.table_default_cell class="text-sm text-base-content/70">
@@ -302,10 +384,43 @@
                         )
                       }
                       class="btn btn-xs btn-outline tooltip tooltip-bottom"
-                      data-tip={gettext("Edit ticket")}
+                      data-tip={cs_gettext("Edit ticket")}
                     >
                       <.icon name="hero-pencil" class="w-4 h-4" />
                     </.link>
+                    <button
+                      :if={@view == "unconfirmed"}
+                      type="button"
+                      id={"confirm-unconfirmed-#{ticket.uuid}"}
+                      phx-click="confirm_unconfirmed"
+              data-confirm={
+                cs_gettext(
+                  "Confirm this request? Its sender has not proved they own this email address, and replies will be mailed to it."
+                )
+              }
+                      phx-value-uuid={ticket.uuid}
+                      class="btn btn-xs btn-primary tooltip tooltip-bottom"
+                      data-tip={cs_gettext("Confirm request")}
+                      aria-label={cs_gettext("Confirm request")}
+                    >
+                      <.icon name="hero-check" class="w-4 h-4" />
+                    </button>
+                    <button
+                      :if={@view == "unconfirmed"}
+                      type="button"
+                      id={"delete-unconfirmed-#{ticket.uuid}"}
+                      phx-click="delete_unconfirmed"
+                      phx-value-uuid={ticket.uuid}
+                      class="btn btn-xs btn-outline btn-error tooltip tooltip-bottom ml-auto"
+                      data-tip={cs_gettext("Delete request")}
+                      aria-label={cs_gettext("Delete request")}
+                      data-confirm={cs_gettext("Delete this unconfirmed request? This cannot be undone.")}
+                      data-pk-confirm-label={cs_gettext("Delete request")}
+                      data-pk-confirm-cancel={gettext("Cancel")}
+                      data-pk-confirm-danger=""
+                    >
+                      <.icon name="hero-trash" class="w-4 h-4" />
+                    </button>
                   </div>
                 </.table_default_cell>
               </.table_default_row>
@@ -318,7 +433,11 @@
     <%= if @total_pages > 1 do %>
       <div class="flex flex-col sm:flex-row justify-between items-center gap-4">
         <div class="text-sm text-base-content/70">
-          Showing {(@page - 1) * @per_page + 1} to {min(@page * @per_page, @total_count)} of {@total_count} tickets
+          {cs_gettext("Showing %{from} to %{to} of %{total} tickets",
+            from: (@page - 1) * @per_page + 1,
+            to: min(@page * @per_page, @total_count),
+            total: @total_count
+          )}
         </div>
         <div class="join">
           <%= if @page > 1 do %>
@@ -327,7 +446,7 @@
               phx-value-page={@page - 1}
               class="join-item btn btn-outline"
             >
-              « Previous
+              « {gettext("Previous")}
             </button>
           <% end %>
           <%= for page_num <- max(1, @page - 2)..min(@total_pages, @page + 2) do %>
@@ -345,7 +464,7 @@
               phx-value-page={@page + 1}
               class="join-item btn btn-outline"
             >
-              Next »
+              {gettext("Next")} »
             </button>
           <% end %>
         </div>

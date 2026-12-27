@@ -11,6 +11,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitCustomerSupport
   alias PhoenixKitCustomerSupport.Events
+  alias PhoenixKitCustomerSupport.Web.ListParams
 
   @impl true
   def mount(_params, _session, socket) do
@@ -62,10 +63,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
           filter_params
       end
 
-    {:noreply,
-     push_patch(socket,
-       to: Routes.path("/dashboard/customer-support/tickets", map_to_keyword(filter_params))
-     )}
+    {:noreply, push_patch(socket, to: list_url(filter_params))}
   end
 
   @impl true
@@ -75,14 +73,20 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
 
   @impl true
   def handle_event("change_page", %{"page" => page}, socket) do
-    page = String.to_integer(page)
-    current_params = build_current_params(socket)
-    params = Map.put(current_params, "page", page)
+    params = socket |> build_current_params() |> Map.put("page", ListParams.page(page))
 
-    {:noreply,
-     push_patch(socket,
-       to: Routes.path("/dashboard/customer-support/tickets", map_to_keyword(params))
-     )}
+    {:noreply, push_patch(socket, to: list_url(params))}
+  end
+
+  # The filter and the page travel in the query string (`Routes.path/2`'s
+  # second argument is options such as `:locale`, not query params).
+  defp list_url(params) do
+    base = Routes.path("/dashboard/customer-support/tickets")
+
+    case URI.encode_query(params) do
+      "" -> base
+      qs -> "#{base}?#{qs}"
+    end
   end
 
   # Private functions
@@ -101,8 +105,8 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
   end
 
   defp apply_params(socket, params) do
-    page = params |> Map.get("page", "1") |> String.to_integer() |> max(1)
-    status = Map.get(params, "status")
+    page = ListParams.page(Map.get(params, "page"))
+    status = ListParams.status(Map.get(params, "status"))
 
     socket
     |> assign(:page, page)
@@ -113,16 +117,9 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
     user_uuid = socket.assigns.current_user.uuid
     opts = build_query_opts(socket, user_uuid)
 
-    # Get all tickets for counting, then paginate
-    all_opts = Keyword.drop(opts, [:page, :per_page])
-    all_tickets = PhoenixKitCustomerSupport.list_tickets(all_opts)
-    total_count = length(all_tickets)
-
-    # Apply pagination manually
-    per_page = socket.assigns.per_page
-    page = socket.assigns.page
-    tickets = all_tickets |> Enum.drop((page - 1) * per_page) |> Enum.take(per_page)
-    total_pages = max(1, ceil(total_count / per_page))
+    total_count = PhoenixKitCustomerSupport.count_tickets(opts)
+    total_pages = max(1, ceil(total_count / socket.assigns.per_page))
+    tickets = PhoenixKitCustomerSupport.list_tickets(opts)
 
     socket
     |> assign(:tickets, tickets)
@@ -150,10 +147,6 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
     if socket.assigns.status_filter,
       do: Map.put(params, "status", socket.assigns.status_filter),
       else: params
-  end
-
-  defp map_to_keyword(map) when is_map(map) do
-    Enum.map(map, fn {k, v} -> {String.to_existing_atom(k), v} end)
   end
 
   @impl true
@@ -212,6 +205,25 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
     # Reload tickets on bulk update
     {:noreply, load_user_tickets(socket)}
   end
+
+  # A public comment on one of this customer's tickets: only its count shows
+  # in the list. The broadcast ticket carries no preloads, so the row is
+  # patched rather than replaced.
+  def handle_info({:comment_created, _comment, ticket}, socket) do
+    tickets =
+      Enum.map(socket.assigns.tickets, fn
+        %{uuid: uuid} = t when is_map(ticket) and uuid == ticket.uuid ->
+          %{t | comment_count: ticket.comment_count}
+
+        t ->
+          t
+      end)
+
+    {:noreply, assign(socket, :tickets, tickets)}
+  end
+
+  # Anything else sent to the customer's topic has nothing to show here.
+  def handle_info(_message, socket), do: {:noreply, socket}
 
   defp ticket_matches_filters?(ticket, socket) do
     status_filter = socket.assigns.status_filter

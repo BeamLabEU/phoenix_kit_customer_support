@@ -32,6 +32,28 @@ defmodule PhoenixKitCustomerSupport.Web.GuestLiveTest do
     refute has_element?(view, "#guest-request-form")
   end
 
+  test "a signed-in visitor is pointed to their own ticket page", %{conn: conn} do
+    enable()
+    {:ok, view, _html} = live(conn, "/support/request")
+    refute has_element?(view, "#guest-request-signed-in")
+
+    conn = Plug.Test.init_test_session(conn, %{"test_user_uuid" => Ecto.UUID.generate()})
+    {:ok, view, _html} = live(conn, "/support/request")
+
+    assert has_element?(
+             view,
+             "#guest-request-signed-in a[href='#{PhoenixKitCustomerSupport.Paths.user_new_ticket_path()}']"
+           )
+  end
+
+  test "no signed-in notice while guest requests are off", %{conn: conn} do
+    {:ok, _} = Settings.update_boolean_setting("customer_support_enabled", true)
+    conn = Plug.Test.init_test_session(conn, %{"test_user_uuid" => Ecto.UUID.generate()})
+    {:ok, view, _html} = live(conn, "/support/request")
+    assert has_element?(view, "#guest-request-disabled")
+    refute has_element?(view, "#guest-request-signed-in")
+  end
+
   test "a guest files a request through the form", %{conn: conn} do
     enable()
     {:ok, view, _html} = live(conn, "/support/request")
@@ -80,6 +102,24 @@ defmodule PhoenixKitCustomerSupport.Web.GuestLiveTest do
 
     view |> form("#guest-reply-form", reply: %{content: "Thanks!"}) |> render_submit()
     assert has_element?(view, "#guest-ticket-comments", "Thanks!")
+  end
+
+  test "an existing request's link still works after new requests are switched off",
+       %{conn: conn} do
+    enable()
+    ticket = guest_ticket()
+    {:ok, _} = Settings.update_boolean_setting(GuestRequests.setting_key(), false)
+
+    {:ok, view, _html} = live(conn, "/support/requests/#{GuestRequests.access_token(ticket)}")
+    assert has_element?(view, "#guest-ticket", ticket.title)
+
+    view |> form("#guest-reply-form", reply: %{content: "Thanks!"}) |> render_submit()
+    assert has_element?(view, "#guest-ticket-comments", "Thanks!")
+
+    # The request form is closed, but a lost link can still be asked for.
+    {:ok, view, _html} = live(conn, "/support/request")
+    assert has_element?(view, "#guest-request-disabled")
+    assert has_element?(view, "#guest-resend-form")
   end
 
   test "an open page stops showing the ticket once it moves to an account", %{conn: conn} do
@@ -148,11 +188,12 @@ defmodule PhoenixKitCustomerSupport.Web.GuestLiveTest do
     refute has_element?(view, "#guest-ticket")
   end
 
-  test "disabling guest requests hides an open ticket on its next update", %{conn: conn} do
+  test "disabling the module hides an open ticket on its next update", %{conn: conn} do
     enable()
     ticket = guest_ticket()
     {:ok, view, _} = live(conn, "/support/requests/#{GuestRequests.access_token(ticket)}")
-    {:ok, _} = Settings.update_boolean_setting(GuestRequests.setting_key(), false)
+    # Switching off new guest requests alone keeps existing ones (see above).
+    {:ok, _} = Settings.update_boolean_setting("customer_support_enabled", false)
     send(view.pid, {:ticket_updated, ticket})
     assert has_element?(view, "#guest-ticket-link-error", "not available")
     refute has_element?(view, "#guest-ticket")

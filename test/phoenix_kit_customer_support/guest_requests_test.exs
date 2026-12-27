@@ -248,6 +248,14 @@ defmodule PhoenixKitCustomerSupport.GuestRequestsTest do
   describe "verify/1" do
     setup do: enable()
 
+    test "records that the guest confirmed through the link, keeping the other metadata" do
+      {:ok, ticket} = GuestRequests.submit(unique_params(), locale: "et")
+      {:ok, verified} = GuestRequests.verify(ticket)
+
+      assert verified.metadata["guest_confirmed_by"] == "link"
+      assert verified.metadata["guest_locale"] == "et"
+    end
+
     test "announces the ticket once, with the associations the staff list reads" do
       {:ok, ticket} = GuestRequests.submit(unique_params())
       PhoenixKitCustomerSupport.Events.subscribe_to_all()
@@ -495,6 +503,47 @@ defmodule PhoenixKitCustomerSupport.GuestRequestsTest do
         assert email.subject =~ "Order Bcc: x@y.z"
         true
       end)
+    end
+  end
+
+  describe "with new requests switched off" do
+    setup do: enable()
+
+    defp intake_off do
+      {:ok, _} = Settings.update_boolean_setting(GuestRequests.setting_key(), false)
+      refute GuestRequests.enabled?()
+      assert GuestRequests.follow_up_enabled?()
+    end
+
+    test "existing requests keep their replies, reply emails and link resends" do
+      params = unique_params()
+      {:ok, ticket} = GuestRequests.submit(params)
+      assert_email_sent()
+      {:ok, ticket} = GuestRequests.verify(ticket)
+      intake_off()
+
+      assert {:error, :disabled} = GuestRequests.submit(unique_params())
+
+      assert {:ok, _} = GuestRequests.reply(ticket, %{"content" => "Still waiting"})
+
+      {:ok, _} =
+        PhoenixKitCustomerSupport.create_comment(ticket.uuid, staff_user().uuid, %{
+          "content" => "On it"
+        })
+
+      assert_email_sent(fn email -> email.text_body =~ "/support/requests/" end)
+
+      assert :ok = GuestRequests.resend_links(params["guest_email"])
+      assert_email_sent(fn email -> email.text_body =~ "/support/requests/" end)
+    end
+
+    test "nothing is followed up once the module itself is off" do
+      {:ok, ticket} = GuestRequests.submit(unique_params())
+      {:ok, _} = Settings.update_boolean_setting("customer_support_enabled", false)
+
+      refute GuestRequests.follow_up_enabled?()
+      assert {:error, :disabled} = GuestRequests.reply(ticket, %{"content" => "hello"})
+      assert {:error, :disabled} = GuestRequests.resend_links(ticket.guest_email)
     end
   end
 

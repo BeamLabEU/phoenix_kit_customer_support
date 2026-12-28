@@ -66,6 +66,25 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
 
   defp exists?(ticket), do: Repo.get(Ticket, ticket.uuid) != nil
 
+  # The settings cache, which the suite does not start.
+  defp start_settings_cache do
+    start_supervised!(%{id: :registry, start: {PhoenixKit.Cache.Registry, :start_link, []}})
+
+    start_supervised!(%{
+      id: :cache,
+      start: {PhoenixKit.Cache, :start_link, [[name: :settings]]}
+    })
+  end
+
+  # Straight to the row, which must be there: nothing tells the cache, so it
+  # keeps what it holds.
+  defp store_behind_the_cache(key, value) do
+    {1, _} =
+      Repo.update_all(from(s in PhoenixKit.Settings.Setting, where: s.key == ^key),
+        set: [value: value]
+      )
+  end
+
   describe "listing" do
     test "lists and counts only unconfirmed guest requests, apart from the normal lists" do
       unconfirmed = guest_request()
@@ -305,11 +324,115 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
                )
     end
 
-    test "an unreadable stored period falls back to 90 days" do
-      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "abc")
+    test "no stored period, or an empty one, means 90 days" do
       assert UnconfirmedRequests.cleanup_days() == 90
 
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "60")
+      store_behind_the_cache(UnconfirmedRequests.cleanup_days_key(), "")
+      assert UnconfirmedRequests.cleanup_days() == 90
+    end
+
+    test "a stored period that is not a whole number deletes nothing" do
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)
+      old = guest_request(400)
+
+      for value <- ["365 days", "3.5", "30abc", "abc"] do
+        {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), value)
+
+        log =
+          ExUnit.CaptureLog.capture_log(fn ->
+            assert {:ok, 0} = UnconfirmedRequests.run_cleanup()
+          end)
+
+        assert exists?(old), "stored #{inspect(value)}"
+        assert log =~ "cleanup skipped"
+        assert UnconfirmedRequests.cleanup_period() == {:invalid, value}
+        # Still a number for whoever only shows it.
+        assert UnconfirmedRequests.cleanup_days() == 90
+      end
+
       {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), false)
+    end
+
+    test "a stored period too large to compute with is capped" do
+      {:ok, _} =
+        Settings.update_setting(
+          UnconfirmedRequests.cleanup_days_key(),
+          "100000000000000000000"
+        )
+
+      old = guest_request(400)
+
+      days = UnconfirmedRequests.cleanup_days()
+      assert days == 36_500
+
+      # Only after the assert: with the stored number itself the date
+      # arithmetic of the purge does not come back.
+      assert {:ok, 0} = UnconfirmedRequests.purge_older_than(days)
+      assert exists?(old)
+
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
+    end
+
+    test "the run reads the period from the database, not from a cache that lags behind" do
+      start_settings_cache()
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "30")
+      kept = guest_request(100)
+      assert UnconfirmedRequests.cleanup_days() == 30
+
+      # A longer period set on another node, or by a script.
+      store_behind_the_cache(UnconfirmedRequests.cleanup_days_key(), "365")
+      assert UnconfirmedRequests.cleanup_days() == 30
+
+      assert {:ok, 0} = UnconfirmedRequests.run_cleanup()
+      assert exists?(kept)
+    end
+
+    for key <- [
+          "customer_support_enabled",
+          "customer_support_unconfirmed_cleanup_enabled"
+        ] do
+      test "a run does nothing when #{key} is off in the database and on in the cache" do
+        start_settings_cache()
+
+        {:ok, _} =
+          Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)
+
+        old = guest_request(400)
+        assert PhoenixKitCustomerSupport.enabled?()
+        assert UnconfirmedRequests.cleanup_enabled?()
+
+        # Switched off on another node, or by a script.
+        store_behind_the_cache(unquote(key), "false")
+        assert PhoenixKitCustomerSupport.enabled?()
+        assert UnconfirmedRequests.cleanup_enabled?()
+
+        assert {:ok, 0} = UnconfirmedRequests.run_cleanup()
+        assert exists?(old)
+      end
+    end
+
+    test "a stored period that cannot be read skips the run instead of assuming 90 days" do
+      # With the cache the two switches can be read while the period cannot.
+      start_settings_cache()
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "365")
+      kept = guest_request(100)
+
+      assert PhoenixKitCustomerSupport.enabled?()
+      assert UnconfirmedRequests.cleanup_enabled?()
+      # Rolled back with the test's transaction.
+      Repo.query!("ALTER TABLE phoenix_kit_settings RENAME TO phoenix_kit_settings_away")
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert {:ok, 0} = UnconfirmedRequests.run_cleanup()
+        end)
+
+      assert exists?(kept)
+      assert log =~ "cleanup skipped"
     end
 
     test "does nothing while the module is disabled" do

@@ -364,7 +364,176 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
     end
   end
 
+  describe "settings after a lost connection" do
+    setup do
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)
+      store_period("90")
+      :ok
+    end
+
+    test "the period form carries what it shows and names its own recovery event",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+      form = "#unconfirmed-cleanup-days-form[phx-auto-recover='recover_cleanup_days']"
+
+      assert has_element?(view, "#{form} input[type='hidden'][name='shown'][value='90']")
+    end
+
+    test "a period nobody chose again is not written over a newer one", %{conn: conn} do
+      # The page showed 90; another window has saved 365 since.
+      store_period("365")
+
+      view = reconnect(conn, %{"shown" => "90", "cleanup_days" => "90"})
+
+      assert stored_period() == "365"
+      assert has_element?(view, "#unconfirmed-cleanup-days-form option[value='365'][selected]")
+      refute has_element?(view, "#flash-info")
+      refute has_element?(view, "#flash-error")
+    end
+
+    test "a page from before the update, which carries no shown value, writes nothing",
+         %{conn: conn} do
+      store_period("365")
+
+      view = reconnect(conn, %{"cleanup_days" => "90"})
+
+      assert stored_period() == "365"
+      refute has_element?(view, "#flash-error")
+    end
+
+    test "a period chosen while disconnected is saved, with the usual checks", %{conn: conn} do
+      view = reconnect(conn, %{"shown" => "90", "cleanup_days" => "365"})
+
+      assert stored_period() == "365"
+      assert has_element?(view, "#flash-info")
+      assert has_element?(view, "#unconfirmed-cleanup-days-form option[value='365'][selected]")
+
+      view = reconnect(conn, %{"shown" => "365", "cleanup_days" => "5"})
+
+      assert stored_period() == "365"
+      assert has_element?(view, "#flash-error")
+    end
+
+    # As any choice made on a page that has been open for a while.
+    test "a period chosen while disconnected replaces one saved meanwhile", %{conn: conn} do
+      store_period("365")
+
+      reconnect(conn, %{"shown" => "90", "cleanup_days" => "30"})
+
+      assert stored_period() == "30"
+    end
+
+    # LiveView leaves a select that has the cursor as the browser holds it, but
+    # does update the hidden value beside it: after the next lost connection the
+    # two would differ and the old choice would be written. A new element shows
+    # what the server says.
+    test "a recovery that writes nothing draws the period list anew", %{conn: conn} do
+      view = reconnect(conn, %{"shown" => "90", "cleanup_days" => "90"})
+
+      assert [_, id] = Regex.run(~r/id="(unconfirmed-cleanup-days\d+)"/, render(view))
+      assert has_element?(view, "label[for='#{id}']")
+    end
+
+    test "the shown value follows a saved choice, not a refused one", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+      shown = "#unconfirmed-cleanup-days-form input[name='shown']"
+
+      view
+      |> element("#unconfirmed-cleanup-days-form")
+      |> render_change(%{"cleanup_days" => "180"})
+
+      assert has_element?(view, "#{shown}[value='180']")
+
+      view
+      |> element("#unconfirmed-cleanup-days-form")
+      |> render_change(%{"cleanup_days" => "5"})
+
+      assert has_element?(view, "#{shown}[value='180']")
+    end
+
+    # Otherwise the list would go on showing the choice that was not saved, and
+    # the next lost connection would write it after all.
+    test "a choice that is not saved draws the lists anew", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+      assert has_element?(view, "select#unconfirmed-cleanup-days")
+      assert has_element?(view, "select#per-page")
+
+      render_hook(view, "update_cleanup_days", %{"cleanup_days" => "5"})
+
+      assert has_element?(view, "#flash-error")
+      refute has_element?(view, "select#unconfirmed-cleanup-days")
+      assert has_element?(view, "select[name='cleanup_days'] option[value='90'][selected]")
+
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+      render_hook(view, "update_per_page", %{"per_page" => "7"})
+
+      assert has_element?(view, "#flash-error")
+      refute has_element?(view, "select#per-page")
+      assert has_element?(view, "select[name='per_page'] option[value='20'][selected]")
+    end
+
+    test "a stored value the page does not offer is not written back by itself",
+         %{conn: conn} do
+      for stored <- ["45", "365 days"] do
+        store_period(stored)
+
+        for params <- [
+              %{"shown" => stored, "cleanup_days" => stored},
+              %{"cleanup_days" => stored}
+            ] do
+          view = reconnect(conn, params)
+
+          assert stored_period() == stored
+          refute has_element?(view, "#flash-info")
+          refute has_element?(view, "#flash-error")
+        end
+      end
+    end
+  end
+
   describe "settings" do
+    test "a cleanup period the page does not offer is shown as the current one",
+         %{conn: conn} do
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "45")
+
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+
+      # Showing the first offered period (30) would promise a shorter one than
+      # the cleanup uses.
+      assert has_element?(view, "#unconfirmed-cleanup-days option[value='45'][selected]")
+      refute has_element?(view, "#unconfirmed-cleanup-days-form", "cleanup does not run")
+
+      view
+      |> form("#unconfirmed-cleanup-days-form", %{"cleanup_days" => "180"})
+      |> render_change()
+
+      assert UnconfirmedRequests.cleanup_days() == 180
+
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), false)
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
+    end
+
+    test "a cleanup period that is not a whole number is shown as it is, not as 90",
+         %{conn: conn} do
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "365 days")
+
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+
+      assert has_element?(view, "#unconfirmed-cleanup-days option[value='365 days'][selected]")
+      assert has_element?(view, "#unconfirmed-cleanup-days-form", "cleanup does not run")
+
+      view
+      |> form("#unconfirmed-cleanup-days-form", %{"cleanup_days" => "365"})
+      |> render_change()
+
+      refute has_element?(view, "#unconfirmed-cleanup-days-form", "cleanup does not run")
+
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), false)
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
+    end
+
     test "the per-page select sits in a form, which LiveView needs to send its change",
          %{conn: conn} do
       {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
@@ -454,5 +623,19 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), false)
       {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
     end
+  end
+
+  defp store_period(value) do
+    {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), value)
+  end
+
+  defp stored_period, do: Settings.get_setting(UnconfirmedRequests.cleanup_days_key())
+
+  # What the browser does after a lost connection: the form as the old page held
+  # it goes to the event the form names, on a freshly mounted page.
+  defp reconnect(conn, params) do
+    {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+    render_hook(view, "recover_cleanup_days", params)
+    view
   end
 end

@@ -566,6 +566,11 @@ msgstr "Удалить это неподтверждённое обращени�
 msgid "Delete unconfirmed requests older than"
 msgstr "Удалять неподтверждённые обращения старше"
 
+#: lib/phoenix_kit_customer_support/web/settings.html.heex:222
+#, elixir-autogen, elixir-format
+msgid "The stored period is not a whole number, so the cleanup does not run. Choose a period."
+msgstr "Сохранённый срок удаления задан не целым числом, поэтому очистка не выполняется. Выберите срок."
+
 #: lib/phoenix_kit_customer_support/web/list.html.heex:391
 #, elixir-autogen, elixir-format
 msgid "Edit ticket"

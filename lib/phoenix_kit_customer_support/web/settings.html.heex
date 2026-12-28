@@ -43,19 +43,20 @@
 
         <%!-- Per Page --%>
         <div class="fieldset">
-          <label class="label" for="per-page">
+          <label class="label" for={"per-page#{@redraw}"}>
             <span class="fieldset-legend font-medium">{gettext("Tickets Per Page")}</span>
           </label>
-          <%!-- LiveView sends a change event only from inside a form. --%>
-          <form id="per-page-form" phx-change="update_per_page">
-            <label class="select w-full max-w-xs">
-              <select id="per-page" name="per_page">
-                <option value="10" selected={@per_page == 10}>10</option>
-                <option value="20" selected={@per_page == 20}>20</option>
-                <option value="50" selected={@per_page == 50}>50</option>
-                <option value="100" selected={@per_page == 100}>100</option>
-              </select>
-            </label>
+          <%!-- LiveView sends a change event only from inside a form. `shown`
+               serves the reconnect: see the recovery events. --%>
+          <form id="per-page-form" phx-change="update_per_page" phx-auto-recover="recover_per_page">
+            <.select
+              id={"per-page#{@redraw}"}
+              name="per_page"
+              value={@per_page}
+              options={per_page_options(@per_page)}
+              class="max-w-xs"
+            />
+            <input type="hidden" name="shown" value={@per_page} />
           </form>
         </div>
       </div>
@@ -189,26 +190,43 @@
               </p>
             </div>
           </label>
+          <%!-- This period decides what gets deleted. After a reconnect only one
+               chosen meanwhile may be saved, told from one merely still on screen
+               by `shown`: see the recovery events. --%>
           <form
             :if={@unconfirmed_cleanup_enabled}
             id="unconfirmed-cleanup-days-form"
             phx-change="update_cleanup_days"
+            phx-auto-recover="recover_cleanup_days"
             class="mt-2 ml-14"
           >
-            <label class="label whitespace-normal" for="unconfirmed-cleanup-days">
+            <label class="label whitespace-normal" for={"unconfirmed-cleanup-days#{@redraw}"}>
               <span class="text-sm">{gettext("Delete unconfirmed requests older than")}</span>
             </label>
-            <label class="select select-sm w-full max-w-xs">
-              <select id="unconfirmed-cleanup-days" name="cleanup_days">
-                <option
-                  :for={days <- PhoenixKitCustomerSupport.UnconfirmedRequests.day_choices()}
-                  value={days}
-                  selected={@unconfirmed_cleanup_days == days}
-                >
-                  {ngettext("%{count} day", "%{count} days", days)}
-                </option>
-              </select>
-            </label>
+            <.select
+              id={"unconfirmed-cleanup-days#{@redraw}"}
+              name="cleanup_days"
+              value={@unconfirmed_cleanup_days}
+              options={
+                for days <- cleanup_day_options(@unconfirmed_cleanup_days) do
+                  # A stored value that is not a number is listed as it is.
+                  if is_integer(days),
+                    do: {ngettext("%{count} day", "%{count} days", days), days},
+                    else: {days, days}
+                end
+              }
+              class="select-sm max-w-xs"
+              errors={
+                if is_binary(@unconfirmed_cleanup_days),
+                  do: [
+                    gettext(
+                      "The stored period is not a whole number, so the cleanup does not run. Choose a period."
+                    )
+                  ],
+                  else: []
+              }
+            />
+            <input type="hidden" name="shown" value={@unconfirmed_cleanup_days} />
           </form>
         </div>
       </div>

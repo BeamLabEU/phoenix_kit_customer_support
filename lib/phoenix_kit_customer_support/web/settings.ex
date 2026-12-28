@@ -99,7 +99,7 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
        |> put_flash(:info, gettext("Cleanup period updated"))
        |> assign(:unconfirmed_cleanup_days, days)}
     else
-      _ -> {:noreply, put_flash(socket, :error, gettext("Failed to update setting"))}
+      _ -> {:noreply, refuse_choice(socket)}
     end
   end
 
@@ -114,7 +114,7 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
          |> assign(:per_page, String.to_integer(value))}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, gettext("Failed to update setting"))}
+        {:noreply, refuse_choice(socket)}
     end
   end
 
@@ -122,7 +122,7 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
   # the values it offers.
   def handle_event(event, _params, socket)
       when event in ["update_per_page", "update_cleanup_days"] do
-    {:noreply, put_flash(socket, :error, gettext("Failed to update setting"))}
+    {:noreply, refuse_choice(socket)}
   end
 
   # After a reconnect the browser sends each form back as it held it, with
@@ -152,8 +152,18 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
 
   def handle_event(event, _params, socket)
       when event in ["recover_per_page", "recover_cleanup_days"] do
-    {:noreply, assign(socket, :redraw, System.unique_integer([:positive]))}
+    {:noreply, redraw_lists(socket)}
   end
+
+  # The browser still shows the choice that was not saved, and would send it
+  # again after a reconnect: draw the lists anew, with what is stored.
+  defp refuse_choice(socket) do
+    socket
+    |> put_flash(:error, gettext("Failed to update setting"))
+    |> redraw_lists()
+  end
+
+  defp redraw_lists(socket), do: assign(socket, :redraw, System.unique_integer([:positive]))
 
   defp toggle_boolean_setting(socket, key, assign_key, message) do
     current_value = Map.get(socket.assigns, assign_key)

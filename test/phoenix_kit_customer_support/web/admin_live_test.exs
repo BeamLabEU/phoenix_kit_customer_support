@@ -451,6 +451,27 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       assert has_element?(view, "#{shown}[value='180']")
     end
 
+    # Otherwise the list would go on showing the choice that was not saved, and
+    # the next lost connection would write it after all.
+    test "a choice that is not saved draws the lists anew", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+      assert has_element?(view, "select#unconfirmed-cleanup-days")
+      assert has_element?(view, "select#per-page")
+
+      render_hook(view, "update_cleanup_days", %{"cleanup_days" => "5"})
+
+      assert has_element?(view, "#flash-error")
+      refute has_element?(view, "select#unconfirmed-cleanup-days")
+      assert has_element?(view, "select[name='cleanup_days'] option[value='90'][selected]")
+
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+      render_hook(view, "update_per_page", %{"per_page" => "7"})
+
+      assert has_element?(view, "#flash-error")
+      refute has_element?(view, "select#per-page")
+      assert has_element?(view, "select[name='per_page'] option[value='20'][selected]")
+    end
+
     test "a stored value the page does not offer is not written back by itself",
          %{conn: conn} do
       for stored <- ["45", "365 days"] do

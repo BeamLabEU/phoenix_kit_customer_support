@@ -562,6 +562,11 @@ msgstr "Kas kustutada see kinnitamata pöördumine? Seda ei saa tagasi võtta."
 msgid "Delete unconfirmed requests older than"
 msgstr "Kustuta kinnitamata pöördumised, mis on vanemad kui"
 
+#: lib/phoenix_kit_customer_support/web/settings.html.heex:222
+#, elixir-autogen, elixir-format
+msgid "The stored period is not a whole number, so the cleanup does not run. Choose a period."
+msgstr "Salvestatud kustutamise periood ei ole täisarv, seetõttu automaatset kustutamist ei tehta. Vali periood."
+
 #: lib/phoenix_kit_customer_support/web/list.html.heex:391
 #, elixir-autogen, elixir-format
 msgid "Edit ticket"

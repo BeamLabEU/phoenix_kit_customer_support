@@ -29,7 +29,6 @@ defmodule PhoenixKitCustomerSupport.Web.List do
 
   import PhoenixKitCustomerSupport.Web.ModuleGettext
 
-  alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitCustomerSupport
   alias PhoenixKitCustomerSupport.Events
@@ -225,11 +224,9 @@ defmodule PhoenixKitCustomerSupport.Web.List do
   end
 
   defp assign_pagination_defaults(socket) do
-    per_page = Settings.get_setting("customer_support_per_page", "20") |> String.to_integer()
-
     socket
     |> assign(:page, 1)
-    |> assign(:per_page, per_page)
+    |> assign(:per_page, ListParams.per_page())
     |> assign(:total_pages, 1)
   end
 

@@ -17,4 +17,11 @@ defmodule PhoenixKitCustomerSupport.Web.SettingsLayoutTest do
              event
     end
   end
+
+  test "the caption of the cleanup period can wrap", %{conn: conn} do
+    {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+    view |> element("#toggle-unconfirmed-cleanup") |> render_click()
+
+    assert has_element?(view, "label.whitespace-normal[for='unconfirmed-cleanup-days']")
+  end
 end

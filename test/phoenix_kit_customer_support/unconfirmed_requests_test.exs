@@ -76,10 +76,9 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
     })
   end
 
-  # Written straight to the row, so no cache hears of it.
+  # Straight to the row, which must be there: nothing tells the cache, so it
+  # keeps what it holds.
   defp store_behind_the_cache(key, value) do
-    {:ok, _} = Settings.update_setting(key, "90")
-
     {1, _} =
       Repo.update_all(from(s in PhoenixKit.Settings.Setting, where: s.key == ^key),
         set: [value: value]
@@ -328,6 +327,7 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
     test "no stored period, or an empty one, means 90 days" do
       assert UnconfirmedRequests.cleanup_days() == 90
 
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "60")
       store_behind_the_cache(UnconfirmedRequests.cleanup_days_key(), "")
       assert UnconfirmedRequests.cleanup_days() == 90
     end
@@ -346,7 +346,9 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
 
         assert exists?(old), "stored #{inspect(value)}"
         assert log =~ "cleanup skipped"
-        assert UnconfirmedRequests.cleanup_days() == value
+        assert UnconfirmedRequests.cleanup_period() == {:invalid, value}
+        # Still a number for whoever only shows it.
+        assert UnconfirmedRequests.cleanup_days() == 90
       end
 
       {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
@@ -386,6 +388,30 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
 
       assert {:ok, 0} = UnconfirmedRequests.run_cleanup()
       assert exists?(kept)
+    end
+
+    for key <- [
+          "customer_support_enabled",
+          "customer_support_unconfirmed_cleanup_enabled"
+        ] do
+      test "a run does nothing when #{key} is off in the database and on in the cache" do
+        start_settings_cache()
+
+        {:ok, _} =
+          Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)
+
+        old = guest_request(400)
+        assert PhoenixKitCustomerSupport.enabled?()
+        assert UnconfirmedRequests.cleanup_enabled?()
+
+        # Switched off on another node, or by a script.
+        store_behind_the_cache(unquote(key), "false")
+        assert PhoenixKitCustomerSupport.enabled?()
+        assert UnconfirmedRequests.cleanup_enabled?()
+
+        assert {:ok, 0} = UnconfirmedRequests.run_cleanup()
+        assert exists?(old)
+      end
     end
 
     test "a stored period that cannot be read skips the run instead of assuming 90 days" do

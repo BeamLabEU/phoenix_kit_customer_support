@@ -561,6 +561,11 @@ msgstr "Delete this unconfirmed request? This cannot be undone."
 msgid "Delete unconfirmed requests older than"
 msgstr "Delete unconfirmed requests older than"
 
+#: lib/phoenix_kit_customer_support/web/settings.html.heex:223
+#, elixir-autogen, elixir-format
+msgid "The stored period is not a whole number, so the cleanup does not run. Choose a period."
+msgstr "The stored period is not a whole number, so the cleanup does not run. Choose a period."
+
 #: lib/phoenix_kit_customer_support/web/list.html.heex:391
 #, elixir-autogen, elixir-format
 msgid "Edit ticket"

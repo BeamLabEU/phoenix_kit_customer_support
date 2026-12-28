@@ -47,6 +47,7 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   alias PhoenixKitCustomerSupport.TicketAttachment
   alias PhoenixKitCustomerSupport.TicketComment
 
+  @module_enabled_key "customer_support_enabled"
   @cleanup_enabled_key "customer_support_unconfirmed_cleanup_enabled"
   @cleanup_days_key "customer_support_unconfirmed_cleanup_days"
   @default_days 90
@@ -75,30 +76,44 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   end
 
   @doc """
-  The cleanup age in days as the settings page shows it: #{@default_days} when
-  unset, empty or unreadable, never fewer than #{@min_days} or more than
-  #{@max_days}. A stored value that is not a whole number comes back as it is:
-  the cleanup does not run on it.
+  The cleanup age in days: the stored setting, #{@default_days} when unset or
+  unreadable, never fewer than #{@min_days} and never more than #{@max_days}.
+
+  For a stored value that is not a whole number it returns #{@default_days} too,
+  for display only: the cleanup does not run on such a value, and nothing may be
+  deleted by that number.
+  """
+  @spec cleanup_days() :: pos_integer()
+  def cleanup_days do
+    case cleanup_period() do
+      {:ok, days} -> days
+      _ -> @default_days
+    end
+  end
+
+  @doc """
+  What the stored cleanup age means: `{:ok, days}`, `{:invalid, value}` for a
+  value that is not a whole number, or `:error` when it cannot be read.
 
   Read through the settings cache; the cleanup itself reads the database.
   """
-  @spec cleanup_days() :: pos_integer() | String.t()
-  def cleanup_days do
+  @spec cleanup_period() :: {:ok, pos_integer()} | {:invalid, String.t()} | :error
+  def cleanup_period do
     case Settings.fetch_setting_cached(@cleanup_days_key) do
       {:ok, value} -> period(value)
-      :error -> @default_days
+      :error -> :error
     end
   end
 
   # No guess at anything else: "365 days" read as the default would delete
   # what it was written to keep. Strict for the same reason; core's integer
   # reader would take "30abc" or "3.5" by their leading digits.
-  defp period(value) when value in [nil, ""], do: @default_days
+  defp period(value) when value in [nil, ""], do: {:ok, @default_days}
 
   defp period(value) do
     case Integer.parse(value) do
-      {days, ""} -> days |> max(@min_days) |> min(@max_days)
-      _ -> value
+      {days, ""} -> {:ok, days |> max(@min_days) |> min(@max_days)}
+      _ -> {:invalid, value}
     end
   end
 
@@ -222,9 +237,9 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   @doc """
   The daily cleanup: does nothing (`{:ok, 0}`) unless the module and the
   cleanup setting are on; otherwise deletes unconfirmed requests older than
-  `cleanup_days/0`, read from the database. A run that cannot read that
-  period, or finds something other than a whole number, deletes nothing and
-  logs a warning.
+  the stored age. Both switches and the age are read from the database before
+  anything is deleted; a run that cannot read them, or finds an age that is
+  not a whole number, deletes nothing and logs a warning.
   """
   @spec run_cleanup() :: {:ok, non_neg_integer()}
   def run_cleanup do
@@ -235,20 +250,36 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
     end
   end
 
+  # The cached switches only decide whether to look. What the run acts on comes
+  # from the table: a cache that has not yet heard of a change (made on another
+  # node, or by a script) would delete what a longer period keeps, or delete
+  # after the cleanup was switched off.
   defp purge_stored_period do
-    case read_stored_period() do
-      {:ok, days} when is_integer(days) -> purge_older_than(days)
-      {:ok, value} -> skip_cleanup("is not a whole number of days: #{inspect(value)}")
-      :error -> skip_cleanup("could not be read")
+    case read_stored_settings() do
+      :off ->
+        {:ok, 0}
+
+      {:ok, days} ->
+        purge_older_than(days)
+
+      {:invalid, value} ->
+        skip_cleanup("#{@cleanup_days_key} is not a whole number of days: #{inspect(value)}")
+
+      :error ->
+        skip_cleanup("the settings could not be read")
     end
   end
 
-  # Straight from the table, not the settings cache: a cache that has not yet
-  # heard of a longer period (set on another node, or by a script) would delete
-  # what that period keeps.
-  defp read_stored_period do
-    setting = Queries.get_setting_by_key(@cleanup_days_key)
-    {:ok, period(setting && setting.value)}
+  # One query for the three rows, so they are read as of one moment.
+  defp read_stored_settings do
+    stored =
+      [@module_enabled_key, @cleanup_enabled_key, @cleanup_days_key]
+      |> Queries.list_settings_key_values_by_keys()
+      |> Map.new()
+
+    if stored[@module_enabled_key] == "true" and stored[@cleanup_enabled_key] == "true",
+      do: period(stored[@cleanup_days_key]),
+      else: :off
   rescue
     _ -> :error
   catch
@@ -256,10 +287,7 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   end
 
   defp skip_cleanup(reason) do
-    Logger.warning(
-      "[CustomerSupport] unconfirmed request cleanup skipped: #{@cleanup_days_key} #{reason}"
-    )
-
+    Logger.warning("[CustomerSupport] unconfirmed request cleanup skipped: #{reason}")
     {:ok, 0}
   end
 

@@ -375,6 +375,7 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       # Showing the first offered period (30) would promise a shorter one than
       # the cleanup uses.
       assert has_element?(view, "#unconfirmed-cleanup-days option[value='45'][selected]")
+      refute has_element?(view, "#unconfirmed-cleanup-invalid-period")
       # And a reconnecting page must not send what it shows back as a choice.
       assert has_element?(view, "#unconfirmed-cleanup-days-form[phx-auto-recover='ignore']")
 
@@ -396,6 +397,13 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
 
       assert has_element?(view, "#unconfirmed-cleanup-days option[value='365 days'][selected]")
+      assert has_element?(view, "#unconfirmed-cleanup-invalid-period", "cleanup does not run")
+
+      view
+      |> form("#unconfirmed-cleanup-days-form", %{"cleanup_days" => "365"})
+      |> render_change()
+
+      refute has_element?(view, "#unconfirmed-cleanup-invalid-period")
 
       {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), false)
       {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")

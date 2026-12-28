@@ -150,6 +150,15 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
   defp cleanup_day_options(current),
     do: with_current(UnconfirmedRequests.day_choices(), current)
 
+  # The days in effect, or the stored value itself (a string) when the cleanup
+  # cannot run on it.
+  defp shown_cleanup_days do
+    case UnconfirmedRequests.cleanup_period() do
+      {:invalid, value} -> value
+      _ -> UnconfirmedRequests.cleanup_days()
+    end
+  end
+
   # The offered values, plus the one in use when it is another (set outside
   # this page): a select has to show what is really in effect.
   defp with_current(choices, current), do: [current | choices] |> Enum.uniq() |> Enum.sort()
@@ -188,7 +197,7 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
       Settings.get_boolean_setting("customer_support_allow_anonymous_requests", false)
     )
     |> assign(:unconfirmed_cleanup_enabled, UnconfirmedRequests.cleanup_enabled?())
-    |> assign(:unconfirmed_cleanup_days, UnconfirmedRequests.cleanup_days())
+    |> assign(:unconfirmed_cleanup_days, shown_cleanup_days())
     |> assign(:stats, PhoenixKitCustomerSupport.get_stats())
   end
 end

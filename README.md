@@ -82,7 +82,7 @@ The following settings keys control this module's behaviour. They are managed vi
 | `customer_support_allow_reopen` | `true` | Permits resolved or closed tickets to be reopened. Returning an in-progress ticket to open is always possible. |
 | `customer_support_allow_anonymous_requests` | `false` | Allows guests to file requests and access them by email link. |
 | `customer_support_unconfirmed_cleanup_enabled` | `false` | Deletes unconfirmed guest requests daily once they are older than the period below. A request staff assigned, replied to, wrote a note on, attached a file to or moved out of Open is kept. |
-| `customer_support_unconfirmed_cleanup_days` | `90` | Age in days (at least 30, at most 36500, and never less than the guest link's lifetime) after which the cleanup deletes an unconfirmed guest request. |
+| `customer_support_unconfirmed_cleanup_days` | `90` | Age in days (at least 30, at most 36500, and never less than the guest link's lifetime) after which the cleanup deletes an unconfirmed guest request. A value that is not a whole number, or cannot be read, makes the cleanup delete nothing. |
 
 ## Removing this module
 

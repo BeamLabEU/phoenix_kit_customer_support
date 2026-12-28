@@ -388,6 +388,19 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
     end
 
+    test "a cleanup period that is not a whole number is shown as it is, not as 90",
+         %{conn: conn} do
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "365 days")
+
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+
+      assert has_element?(view, "#unconfirmed-cleanup-days option[value='365 days'][selected]")
+
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), false)
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
+    end
+
     test "the per-page select sits in a form, which LiveView needs to send its change",
          %{conn: conn} do
       {:ok, view, _html} = live(conn, "/admin/settings/customer-support")

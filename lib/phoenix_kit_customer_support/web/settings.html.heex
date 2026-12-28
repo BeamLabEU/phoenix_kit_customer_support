@@ -43,14 +43,14 @@
 
         <%!-- Per Page --%>
         <div class="fieldset">
-          <label class="label" for="per-page">
+          <label class="label" for={"per-page#{@redraw}"}>
             <span class="fieldset-legend font-medium">{gettext("Tickets Per Page")}</span>
           </label>
           <%!-- LiveView sends a change event only from inside a form. `shown`
                serves the reconnect: see the recovery events. --%>
           <form id="per-page-form" phx-change="update_per_page" phx-auto-recover="recover_per_page">
             <.select
-              id="per-page"
+              id={"per-page#{@redraw}"}
               name="per_page"
               value={@per_page}
               options={per_page_options(@per_page)}
@@ -200,11 +200,11 @@
             phx-auto-recover="recover_cleanup_days"
             class="mt-2 ml-14"
           >
-            <label class="label" for="unconfirmed-cleanup-days">
+            <label class="label" for={"unconfirmed-cleanup-days#{@redraw}"}>
               <span class="text-sm">{gettext("Delete unconfirmed requests older than")}</span>
             </label>
             <.select
-              id="unconfirmed-cleanup-days"
+              id={"unconfirmed-cleanup-days#{@redraw}"}
               name="cleanup_days"
               value={@unconfirmed_cleanup_days}
               options={

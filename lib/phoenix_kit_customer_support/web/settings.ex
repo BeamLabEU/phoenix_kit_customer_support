@@ -22,6 +22,7 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
       socket
       |> assign(:page_title, gettext("Customer Support Settings"))
       |> assign(:current_user, current_user)
+      |> assign(:redraw, nil)
       |> load_settings()
 
     {:ok, socket}
@@ -130,6 +131,11 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
   # one was merely on screen and may be older than what is stored by now; with no
   # `shown` (a page opened before this) there is no telling, so nothing is
   # written either.
+  #
+  # Where nothing is written the lists get new ids, so that they are drawn anew:
+  # LiveView leaves a select that has the cursor as the browser holds it, while
+  # `shown` beside it moves on, and the next reconnect would take that difference
+  # for a choice.
   def handle_event("recover_per_page", %{"per_page" => value, "shown" => shown} = params, socket)
       when value != shown do
     handle_event("update_per_page", params, socket)
@@ -146,7 +152,7 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
 
   def handle_event(event, _params, socket)
       when event in ["recover_per_page", "recover_cleanup_days"] do
-    {:noreply, socket}
+    {:noreply, assign(socket, :redraw, System.unique_integer([:positive]))}
   end
 
   defp toggle_boolean_setting(socket, key, assign_key, message) do

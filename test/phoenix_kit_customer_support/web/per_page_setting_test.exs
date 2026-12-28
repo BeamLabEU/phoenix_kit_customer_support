@@ -162,6 +162,15 @@ defmodule PhoenixKitCustomerSupport.Web.PerPageSettingTest do
       end
     end
 
+    test "draws the size list anew after a recovery that writes nothing", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+
+      render_hook(view, "recover_per_page", %{"shown" => "20", "per_page" => "20"})
+
+      assert [_, id] = Regex.run(~r/id="(per-page\d+)"/, render(view))
+      assert has_element?(view, "label[for='#{id}']")
+    end
+
     test "saves a size chosen while disconnected", %{conn: conn} do
       store("20")
       {:ok, view, _html} = live(conn, "/admin/settings/customer-support")

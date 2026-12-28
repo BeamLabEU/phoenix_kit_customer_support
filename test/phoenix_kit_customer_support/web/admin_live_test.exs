@@ -386,7 +386,7 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       view = reconnect(conn, %{"shown" => "90", "cleanup_days" => "90"})
 
       assert stored_period() == "365"
-      assert has_element?(view, "#unconfirmed-cleanup-days option[value='365'][selected]")
+      assert has_element?(view, "#unconfirmed-cleanup-days-form option[value='365'][selected]")
       refute has_element?(view, "#flash-info")
       refute has_element?(view, "#flash-error")
     end
@@ -406,7 +406,7 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
 
       assert stored_period() == "365"
       assert has_element?(view, "#flash-info")
-      assert has_element?(view, "#unconfirmed-cleanup-days option[value='365'][selected]")
+      assert has_element?(view, "#unconfirmed-cleanup-days-form option[value='365'][selected]")
 
       view = reconnect(conn, %{"shown" => "365", "cleanup_days" => "5"})
 
@@ -421,6 +421,34 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       reconnect(conn, %{"shown" => "90", "cleanup_days" => "30"})
 
       assert stored_period() == "30"
+    end
+
+    # LiveView leaves a select that has the cursor as the browser holds it, but
+    # does update the hidden value beside it: after the next lost connection the
+    # two would differ and the old choice would be written. A new element shows
+    # what the server says.
+    test "a recovery that writes nothing draws the period list anew", %{conn: conn} do
+      view = reconnect(conn, %{"shown" => "90", "cleanup_days" => "90"})
+
+      assert [_, id] = Regex.run(~r/id="(unconfirmed-cleanup-days\d+)"/, render(view))
+      assert has_element?(view, "label[for='#{id}']")
+    end
+
+    test "the shown value follows a saved choice, not a refused one", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+      shown = "#unconfirmed-cleanup-days-form input[name='shown']"
+
+      view
+      |> element("#unconfirmed-cleanup-days-form")
+      |> render_change(%{"cleanup_days" => "180"})
+
+      assert has_element?(view, "#{shown}[value='180']")
+
+      view
+      |> element("#unconfirmed-cleanup-days-form")
+      |> render_change(%{"cleanup_days" => "5"})
+
+      assert has_element?(view, "#{shown}[value='180']")
     end
 
     test "a stored value the page does not offer is not written back by itself",

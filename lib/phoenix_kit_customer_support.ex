@@ -341,19 +341,13 @@ defmodule PhoenixKitCustomerSupport do
       |> Map.put("user_uuid", user_uuid)
       |> Map.put("status", "open")
 
-    repo().transaction(fn ->
-      case %Ticket{}
-           |> Ticket.changeset(attrs)
-           |> repo().insert() do
-        {:ok, ticket} ->
-          create_status_history(ticket.uuid, user_uuid, nil, "open", nil)
-          # Preloaded like the staff list's rows: the List page prepends the
-          # broadcast ticket and reads `ticket.user` / `ticket.assigned_to`.
-          Events.broadcast_ticket_created(repo().preload(ticket, [:user, :assigned_to]))
-          ticket
-
-        {:error, changeset} ->
-          repo().rollback(changeset)
+    commit_and_broadcast(fn ->
+      with {:ok, ticket} <- %Ticket{} |> Ticket.changeset(attrs) |> repo().insert() do
+        create_status_history(ticket.uuid, user_uuid, nil, "open", nil)
+        # Preloaded like the staff list's rows: the List page prepends the
+        # broadcast ticket and reads `ticket.user` / `ticket.assigned_to`.
+        loaded = repo().preload(ticket, [:user, :assigned_to])
+        {:ok, ticket, [fn -> Events.broadcast_ticket_created(loaded) end]}
       end
     end)
   end
@@ -372,17 +366,38 @@ defmodule PhoenixKitCustomerSupport do
       {:ok, %Ticket{}}
   """
   def update_ticket(%Ticket{} = ticket, attrs) do
-    ticket
-    |> Ticket.changeset(attrs)
-    |> repo().update()
+    with {:ok, updated_ticket} <- write_ticket(ticket, attrs) do
+      Events.broadcast_ticket_updated(updated_ticket)
+      {:ok, updated_ticket}
+    end
+  end
+
+  # The write without the broadcast, for callers inside a transaction.
+  # Changing `assigned_to_uuid` makes Ecto reset a loaded `assigned_to` to
+  # NotLoaded, and the pages that receive the broadcast read `ticket.user` /
+  # `ticket.assigned_to`: reload both.
+  defp write_ticket(ticket, attrs) do
+    with {:ok, updated} <- ticket |> Ticket.changeset(attrs) |> repo().update() do
+      {:ok, repo().preload(updated, [:user, :assigned_to], force: true)}
+    end
+  end
+
+  # Runs `fun` in a transaction and sends its broadcasts only once that has
+  # committed: a subscriber re-reads the database on them, so one sent earlier
+  # shows it the old rows, and one from a write that is then rolled back shows
+  # it a change that never happened. `fun` returns `{:ok, result, broadcasts}`
+  # (zero-arity functions) or `{:error, reason}`.
+  defp commit_and_broadcast(fun) do
+    repo().transaction(fn ->
+      case fun.() do
+        {:ok, result, broadcasts} -> {result, broadcasts}
+        {:error, reason} -> repo().rollback(reason)
+      end
+    end)
     |> case do
-      {:ok, updated_ticket} ->
-        # Changing `assigned_to_uuid` makes Ecto reset a loaded `assigned_to`
-        # to NotLoaded, and the pages that receive the broadcast read
-        # `ticket.user` / `ticket.assigned_to`: reload both.
-        updated_ticket = repo().preload(updated_ticket, [:user, :assigned_to], force: true)
-        Events.broadcast_ticket_updated(updated_ticket)
-        {:ok, updated_ticket}
+      {:ok, {result, broadcasts}} ->
+        Enum.each(broadcasts, & &1.())
+        {:ok, result}
 
       error ->
         error
@@ -590,46 +605,42 @@ defmodule PhoenixKitCustomerSupport do
   """
   def assign_ticket(%Ticket{} = ticket, handler_uuid, changed_by)
       when is_binary(handler_uuid) do
-    changed_by_uuid = get_user_uuid(changed_by)
-    old_assignee_uuid = ticket.assigned_to_uuid
+    commit_and_broadcast(fn -> do_assign(ticket, handler_uuid, changed_by) end)
+  end
 
-    repo().transaction(fn ->
-      attrs = %{assigned_to_uuid: handler_uuid}
+  # Decided on the row as it is now: the caller's copy may be from before
+  # another staff member closed or reassigned the ticket.
+  defp do_assign(ticket, handler_uuid, changed_by) do
+    current = lock_current(ticket)
+    old_assignee_uuid = current.assigned_to_uuid
 
-      # If ticket is open, move to in_progress
-      {attrs, new_status} =
-        if ticket.status == "open" do
-          {Map.put(attrs, :status, "in_progress"), "in_progress"}
-        else
-          {attrs, nil}
-        end
+    # An open ticket moves to in_progress. The history row encodes that as
+    # from→to; otherwise from == to, which the template renders as a pure
+    # assignment event.
+    new_status = if current.status == "open", do: "in_progress", else: current.status
 
-      case update_ticket(ticket, attrs) do
-        {:ok, updated_ticket} ->
-          handler_label = describe_user(handler_uuid)
+    with {:ok, updated} <-
+           write_ticket(current, %{assigned_to_uuid: handler_uuid, status: new_status}) do
+      create_status_history(
+        current.uuid,
+        get_user_uuid(changed_by),
+        current.status,
+        new_status,
+        "Assigned to #{describe_user(handler_uuid)}"
+      )
 
-          # Always log the assignment in status history. If status also changed,
-          # encode the transition as from→to; otherwise from == to so the template
-          # can render it as a pure assignment event.
-          {from_status, to_status} =
-            if new_status, do: {ticket.status, new_status}, else: {ticket.status, ticket.status}
+      {:ok, updated,
+       [
+         fn -> Events.broadcast_ticket_updated(updated) end,
+         fn -> Events.broadcast_ticket_assigned(updated, old_assignee_uuid, handler_uuid) end
+       ]}
+    end
+  end
 
-          create_status_history(
-            ticket.uuid,
-            changed_by_uuid,
-            from_status,
-            to_status,
-            "Assigned to #{handler_label}"
-          )
-
-          Events.broadcast_ticket_assigned(updated_ticket, old_assignee_uuid, handler_uuid)
-
-          updated_ticket
-
-        {:error, changeset} ->
-          repo().rollback(changeset)
-      end
-    end)
+  # A row that is gone falls back to the caller's copy, whose update then
+  # raises `Ecto.StaleEntryError` like any other write to a deleted ticket.
+  defp lock_current(%Ticket{uuid: uuid} = ticket) do
+    repo().one(from(t in Ticket, where: t.uuid == ^uuid, lock: "FOR UPDATE")) || ticket
   end
 
   @doc """
@@ -645,25 +656,26 @@ defmodule PhoenixKitCustomerSupport do
   def edit_ticket(%Ticket{} = ticket, attrs, assignee, changed_by) do
     content = attrs |> ensure_string_keys() |> Map.take(["title", "description"])
 
-    repo().transaction(fn ->
-      with {:ok, updated} <- update_ticket(ticket, content),
-           {:ok, updated} <- change_assignee(updated, assignee, changed_by) do
-        updated
-      else
-        {:error, reason} -> repo().rollback(reason)
+    commit_and_broadcast(fn ->
+      with {:ok, updated} <- write_ticket(ticket, content) do
+        case change_assignee(updated, assignee, changed_by) do
+          :unchanged -> {:ok, updated, [fn -> Events.broadcast_ticket_updated(updated) end]}
+          result -> result
+        end
       end
     end)
   end
 
-  defp change_assignee(ticket, nil, _actor), do: {:ok, ticket}
-  defp change_assignee(%Ticket{assigned_to_uuid: nil} = ticket, "", _actor), do: {:ok, ticket}
-  defp change_assignee(ticket, "", actor), do: unassign_ticket(ticket, actor)
-  defp change_assignee(%Ticket{assigned_to_uuid: uuid} = ticket, uuid, _actor), do: {:ok, ticket}
+  # Compared with the assignee the form was opened with: a form that left it
+  # alone does not undo a reassignment made meanwhile.
+  defp change_assignee(ticket, "", actor) when not is_nil(ticket.assigned_to_uuid),
+    do: do_unassign(ticket, actor)
 
-  defp change_assignee(ticket, uuid, actor) when is_binary(uuid),
-    do: assign_ticket(ticket, uuid, actor)
+  defp change_assignee(ticket, uuid, actor)
+       when is_binary(uuid) and uuid != "" and uuid != ticket.assigned_to_uuid,
+       do: do_assign(ticket, uuid, actor)
 
-  defp change_assignee(ticket, _other, _actor), do: {:ok, ticket}
+  defp change_assignee(_ticket, _assignee, _actor), do: :unchanged
 
   @doc """
   Removes a ticket's assignee, recorded in the status history like an
@@ -674,28 +686,27 @@ defmodule PhoenixKitCustomerSupport do
   def unassign_ticket(%Ticket{assigned_to_uuid: nil} = ticket, _changed_by), do: {:ok, ticket}
 
   def unassign_ticket(%Ticket{} = ticket, changed_by) do
-    changed_by_uuid = get_user_uuid(changed_by)
-    old_assignee_uuid = ticket.assigned_to_uuid
+    commit_and_broadcast(fn -> do_unassign(ticket, changed_by) end)
+  end
 
-    repo().transaction(fn ->
-      case update_ticket(ticket, %{assigned_to_uuid: nil}) do
-        {:ok, updated_ticket} ->
-          create_status_history(
-            ticket.uuid,
-            changed_by_uuid,
-            ticket.status,
-            ticket.status,
-            "Unassigned"
-          )
+  defp do_unassign(ticket, changed_by) do
+    current = lock_current(ticket)
 
-          Events.broadcast_ticket_assigned(updated_ticket, old_assignee_uuid, nil)
+    with {:ok, updated} <- write_ticket(current, %{assigned_to_uuid: nil}) do
+      create_status_history(
+        current.uuid,
+        get_user_uuid(changed_by),
+        current.status,
+        current.status,
+        "Unassigned"
+      )
 
-          updated_ticket
-
-        {:error, changeset} ->
-          repo().rollback(changeset)
-      end
-    end)
+      {:ok, updated,
+       [
+         fn -> Events.broadcast_ticket_updated(updated) end,
+         fn -> Events.broadcast_ticket_assigned(updated, current.assigned_to_uuid, nil) end
+       ]}
+    end
   end
 
   defp describe_user(user_uuid) when is_binary(user_uuid) do
@@ -785,7 +796,7 @@ defmodule PhoenixKitCustomerSupport do
     old_status = ticket.status
 
     if Ticket.valid_transition?(old_status, new_status) do
-      repo().transaction(fn ->
+      commit_and_broadcast(fn ->
         attrs = %{status: new_status}
 
         attrs =
@@ -803,16 +814,11 @@ defmodule PhoenixKitCustomerSupport do
               attrs
           end
 
-        case ticket
-             |> Ticket.changeset(attrs)
-             |> repo().update() do
-          {:ok, updated_ticket} ->
-            create_status_history(ticket.uuid, changed_by_uuid, old_status, new_status, reason)
-            Events.broadcast_ticket_status_changed(updated_ticket, old_status, new_status)
-            updated_ticket
+        with {:ok, updated} <- write_ticket(ticket, attrs) do
+          create_status_history(ticket.uuid, changed_by_uuid, old_status, new_status, reason)
 
-          {:error, changeset} ->
-            repo().rollback(changeset)
+          {:ok, updated,
+           [fn -> Events.broadcast_ticket_status_changed(updated, old_status, new_status) end]}
         end
       end)
     else

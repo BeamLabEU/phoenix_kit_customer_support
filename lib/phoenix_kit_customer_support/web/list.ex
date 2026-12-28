@@ -335,14 +335,16 @@ defmodule PhoenixKitCustomerSupport.Web.List do
 
   defp load_tickets(socket) do
     opts = build_query_opts(socket)
-    tickets = PhoenixKitCustomerSupport.list_tickets(opts)
 
     # Counted with the same filters as the rows, so the total and the pager
     # follow the search and the assignee filter too.
     total_count = PhoenixKitCustomerSupport.count_tickets(opts)
     total_pages = max(1, ceil(total_count / socket.assigns.per_page))
+    page = min(socket.assigns.page, total_pages)
+    tickets = opts |> Keyword.put(:page, page) |> PhoenixKitCustomerSupport.list_tickets()
 
     socket
+    |> assign(:page, page)
     |> assign(:tickets, tickets)
     |> assign(:total_count, total_count)
     |> assign(:total_pages, total_pages)

@@ -129,8 +129,11 @@ defmodule PhoenixKitCustomerSupport.TicketStatusHistory do
     |> validate_length(:from_status, max: @column_widths.from_status)
     |> validate_length(:to_status, max: @column_widths.to_status)
     |> validate_length(:reason, max: 1000)
-    |> foreign_key_constraint(:ticket_uuid)
-    |> foreign_key_constraint(:changed_by_uuid)
+    # Named: the constraints predate Ecto's default naming for these columns.
+    |> foreign_key_constraint(:ticket_uuid,
+      name: :phoenix_kit_ticket_status_history_ticket_id_fkey
+    )
+    |> foreign_key_constraint(:changed_by_uuid, name: :fk_ticket_status_history_changed_by_uuid)
   end
 
   @doc """

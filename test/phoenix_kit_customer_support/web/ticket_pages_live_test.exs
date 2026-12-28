@@ -180,6 +180,42 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
     end
   end
 
+  describe "extreme URL params" do
+    test "a page past the end shows the last page; a NUL in the search is dropped",
+         %{conn: conn, me: me} do
+      ticket = ticket_fixture(me)
+      huge = String.duplicate("9", 30)
+
+      for path <- [
+            "/admin/customer-support/tickets?page=#{huge}",
+            "/admin/customer-support/tickets?view=unconfirmed&page=#{huge}",
+            "/admin/customer-support/tickets?search=%00#{URI.encode(ticket.title)}",
+            "/dashboard/customer-support/tickets?page=#{huge}"
+          ] do
+        {:ok, _view, html} = live(conn, path)
+        if not String.contains?(path, "unconfirmed"), do: assert(html =~ ticket.title)
+      end
+    end
+  end
+
+  describe "form errors" do
+    test "a too-long title names the limit instead of a raw placeholder",
+         %{conn: conn, me: me} do
+      ticket = ticket_fixture(me)
+      params = %{"ticket" => %{"title" => String.duplicate("a", 256), "description" => "Body"}}
+
+      for path <- [
+            "/admin/customer-support/tickets/#{ticket.uuid}/edit",
+            "/dashboard/customer-support/tickets/new"
+          ] do
+        {:ok, view, _html} = live(conn, path)
+        html = view |> element("form[phx-submit=save]") |> render_change(params)
+        assert html =~ "255"
+        refute html =~ "%{count}"
+      end
+    end
+  end
+
   describe "My Tickets" do
     test "pages through more tickets than fit on one page", %{conn: conn, me: me} do
       {:ok, _} = Settings.update_setting("customer_support_per_page", "10")

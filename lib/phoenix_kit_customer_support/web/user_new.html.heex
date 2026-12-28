@@ -27,7 +27,7 @@
             placeholder={gettext("Brief description of your issue")}
             required
           />
-          <.error :for={msg <- @form[:title].errors |> Enum.map(&elem(&1, 0))}>{msg}</.error>
+          <.error :for={msg <- @form[:title].errors |> Enum.map(&translate_error/1)}>{msg}</.error>
         </div>
 
         <%!-- Description Field --%>
@@ -41,7 +41,7 @@
             placeholder={gettext("Please describe your issue in detail...")}
             required
           >{@form[:description].value}</textarea>
-          <.error :for={msg <- @form[:description].errors |> Enum.map(&elem(&1, 0))}>
+          <.error :for={msg <- @form[:description].errors |> Enum.map(&translate_error/1)}>
             {msg}
           </.error>
         </div>

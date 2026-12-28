@@ -119,9 +119,11 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
 
     total_count = PhoenixKitCustomerSupport.count_tickets(opts)
     total_pages = max(1, ceil(total_count / socket.assigns.per_page))
-    tickets = PhoenixKitCustomerSupport.list_tickets(opts)
+    page = min(socket.assigns.page, total_pages)
+    tickets = opts |> Keyword.put(:page, page) |> PhoenixKitCustomerSupport.list_tickets()
 
     socket
+    |> assign(:page, page)
     |> assign(:tickets, tickets)
     |> assign(:total_count, total_count)
     |> assign(:total_pages, total_pages)
@@ -205,6 +207,8 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
     # Reload tickets on bulk update
     {:noreply, load_user_tickets(socket)}
   end
+
+  def handle_info({:ticket_deleted, _ticket}, socket), do: {:noreply, load_user_tickets(socket)}
 
   # A public comment on one of this customer's tickets: only its count shows
   # in the list. The broadcast ticket carries no preloads, so the row is

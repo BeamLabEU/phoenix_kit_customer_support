@@ -2,7 +2,8 @@ defmodule PhoenixKitCustomerSupport.Web.ListParams do
   @moduledoc false
   # Reads the ticket lists' URL and event params. Whatever arrives is the
   # visitor's to type, so nothing here raises: an unusable value falls back
-  # to "no filter" / page 1.
+  # to "no filter" / page 1. (A page past the last one is the list's to clamp:
+  # it knows the count.)
 
   alias PhoenixKitCustomerSupport.Ticket
 
@@ -34,7 +35,7 @@ defmodule PhoenixKitCustomerSupport.Web.ListParams do
 
   def assigned_to(_), do: nil
 
-  @doc "A search string, or nil."
-  def search(value) when is_binary(value), do: value
+  @doc "A search string, or nil. NUL bytes are dropped: PostgreSQL refuses them in text."
+  def search(value) when is_binary(value), do: String.replace(value, <<0>>, "")
   def search(_), do: nil
 end

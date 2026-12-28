@@ -133,6 +133,126 @@ defmodule PhoenixKitCustomerSupport.TicketsTest do
     end
   end
 
+  describe "broadcasts and concurrent changes" do
+    test "an edit whose assignment is refused broadcasts nothing" do
+      ticket = ticket_fixture(user_fixture())
+      Events.subscribe_to_ticket(ticket.uuid)
+
+      assert {:error, %Ecto.Changeset{}} =
+               PhoenixKitCustomerSupport.edit_ticket(
+                 ticket,
+                 %{"title" => "Never saved"},
+                 Ecto.UUID.generate(),
+                 user_fixture()
+               )
+
+      refute_receive {:ticket_updated, _}, 50
+      refute_receive {:ticket_assigned, _, _, _}, 10
+    end
+
+    test "a broadcast goes out only after its transaction committed" do
+      staff = user_fixture()
+      ticket = ticket_fixture(user_fixture())
+      parent = self()
+      handler = "commit-order-#{System.unique_integer([:positive])}"
+      Events.subscribe_to_ticket(ticket.uuid)
+
+      # Runs in this process on every query: had the broadcast been sent before
+      # the history row was written, the message would already be waiting.
+      :telemetry.attach(
+        handler,
+        Repo.config()
+        |> Keyword.get(:telemetry_prefix, [:phoenix_kit_customer_support, :test, :repo])
+        |> Kernel.++([:query]),
+        fn _event, _measurements, meta, _config ->
+          if self() == parent and
+               meta.query =~ ~s(INSERT INTO "phoenix_kit_ticket_status_history") do
+            {:messages, messages} = Process.info(parent, :messages)
+            send(parent, {:sent_before_history, messages})
+          end
+        end,
+        nil
+      )
+
+      on_exit(fn -> :telemetry.detach(handler) end)
+
+      {:ok, _} = PhoenixKitCustomerSupport.assign_ticket(ticket, staff.uuid, staff)
+
+      assert_received {:sent_before_history, []}
+      assert_received {:ticket_updated, _}
+      assert_received {:ticket_assigned, _, nil, _}
+    end
+
+    test "assigning from a stale copy does not reopen a ticket closed meanwhile" do
+      staff = user_fixture()
+      stale = ticket_fixture(user_fixture())
+      {:ok, resolved} = PhoenixKitCustomerSupport.resolve_ticket(stale, staff)
+      {:ok, _closed} = PhoenixKitCustomerSupport.close_ticket(resolved, staff)
+
+      assert {:ok, %Ticket{status: "closed"} = assigned} =
+               PhoenixKitCustomerSupport.edit_ticket(stale, %{}, staff.uuid, staff)
+
+      assert assigned.assigned_to_uuid == staff.uuid
+      assert Repo.get!(Ticket, stale.uuid).status == "closed"
+    end
+
+    test "a status change broadcasts the ticket with its user and assignee loaded" do
+      user = user_fixture()
+      ticket = Repo.get!(Ticket, ticket_fixture(user).uuid)
+      Events.subscribe_to_ticket(ticket.uuid)
+
+      {:ok, _} = PhoenixKitCustomerSupport.start_progress(ticket, user)
+
+      assert_received {:ticket_status_changed, sent, "open", "in_progress"}
+      assert sent.user.uuid == user.uuid
+      assert sent.assigned_to == nil
+    end
+  end
+
+  describe "a reference to a missing row" do
+    test "comes back as a changeset error on every table, not a raise" do
+      user = user_fixture()
+      ticket = ticket_fixture(user)
+      gone = Ecto.UUID.generate()
+
+      assert {:error, changeset} =
+               PhoenixKitCustomerSupport.create_ticket(gone, %{title: "T", description: "D"})
+
+      assert %{user_uuid: [_]} = errors_on(changeset)
+
+      assert {:error, changeset} = PhoenixKitCustomerSupport.assign_ticket(ticket, gone, user)
+      assert %{assigned_to_uuid: [_]} = errors_on(changeset)
+
+      assert {:error, changeset} =
+               PhoenixKitCustomerSupport.create_comment(gone, user.uuid, %{content: "Hi"})
+
+      assert %{ticket_uuid: [_]} = errors_on(changeset)
+
+      assert {:error, changeset} =
+               PhoenixKitCustomerSupport.add_attachment_to_ticket(ticket.uuid, gone)
+
+      assert %{file_uuid: [_]} = errors_on(changeset)
+    end
+
+    test "the declared constraint names are the database's" do
+      alias PhoenixKitCustomerSupport.{TicketComment, TicketStatusHistory}
+
+      %{rows: rows} =
+        Repo.query!("""
+        SELECT conname FROM pg_constraint
+        WHERE contype = 'f' AND conrelid::regclass::text LIKE '%phoenix_kit_ticket%'
+        """)
+
+      existing = MapSet.new(rows, &hd/1)
+
+      for schema <- [Ticket, TicketComment, TicketAttachment, TicketStatusHistory],
+          %{type: :foreign_key, constraint: name} <-
+            schema.changeset(struct(schema), %{}).constraints do
+        assert to_string(name) in existing, "#{inspect(schema)} declares unknown #{name}"
+      end
+    end
+  end
+
   describe "create_comment/4 as the customer" do
     test "refuses a closed ticket and someone else's ticket; staff are unaffected" do
       owner = user_fixture()

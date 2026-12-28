@@ -212,8 +212,9 @@ defmodule PhoenixKitCustomerSupport.Ticket do
     |> Slug.put_slug(:title, max_length: @column_widths.slug)
     |> validate_required([:slug])
     |> validate_length(:slug, max: @column_widths.slug)
-    |> foreign_key_constraint(:user_uuid)
-    |> foreign_key_constraint(:assigned_to_uuid)
+    # Named: the constraints predate Ecto's default naming for these columns.
+    |> foreign_key_constraint(:user_uuid, name: :fk_tickets_user_uuid)
+    |> foreign_key_constraint(:assigned_to_uuid, name: :fk_tickets_assigned_to_uuid)
     |> unique_constraint(:slug)
   end
 

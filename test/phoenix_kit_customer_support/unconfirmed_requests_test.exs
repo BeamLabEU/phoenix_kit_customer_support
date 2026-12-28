@@ -312,6 +312,63 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
       {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
     end
 
+    test "a stored period too large to compute with is capped" do
+      {:ok, _} =
+        Settings.update_setting(
+          UnconfirmedRequests.cleanup_days_key(),
+          "100000000000000000000"
+        )
+
+      old = guest_request(400)
+
+      days = UnconfirmedRequests.cleanup_days()
+      assert days == 36_500
+
+      # Only after the assert: with the stored number itself the date
+      # arithmetic of the purge does not come back.
+      assert {:ok, 0} = UnconfirmedRequests.purge_older_than(days)
+      assert exists?(old)
+
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
+    end
+
+    test "a stored period that is not a whole number means 90 days, not its leading digits" do
+      for value <- ["30abc", "3.5"] do
+        {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), value)
+        assert UnconfirmedRequests.cleanup_days() == 90, "stored #{inspect(value)}"
+      end
+
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
+    end
+
+    test "a stored period that cannot be read skips the run instead of assuming 90 days" do
+      # The settings cache, which the suite does not start: it lets the two
+      # switches be read while the period cannot be.
+      start_supervised!(%{id: :registry, start: {PhoenixKit.Cache.Registry, :start_link, []}})
+
+      start_supervised!(%{
+        id: :cache,
+        start: {PhoenixKit.Cache, :start_link, [[name: :settings]]}
+      })
+
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "365")
+      kept = guest_request(100)
+
+      assert PhoenixKitCustomerSupport.enabled?()
+      assert UnconfirmedRequests.cleanup_enabled?()
+      # Rolled back with the test's transaction.
+      Repo.query!("ALTER TABLE phoenix_kit_settings RENAME TO phoenix_kit_settings_away")
+
+      log =
+        ExUnit.CaptureLog.capture_log(fn ->
+          assert {:ok, 0} = UnconfirmedRequests.run_cleanup()
+        end)
+
+      assert exists?(kept)
+      assert log =~ "cleanup skipped"
+    end
+
     test "does nothing while the module is disabled" do
       {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)
       old = guest_request(400)

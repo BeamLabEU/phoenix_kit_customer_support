@@ -17,8 +17,9 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   a daily run of `PhoenixKitCustomerSupport.Workers.UnconfirmedCleanupWorker`,
   which deletes unconfirmed requests older than
   `customer_support_unconfirmed_cleanup_days` (default 90, never fewer
-  than 30). Confirmed and account tickets are never touched. Many sites
-  are checked rarely, so nothing is deleted unless an admin switches it on.
+  than 30 or more than 36500). Confirmed and account tickets are never
+  touched. Many sites are checked rarely, so nothing is deleted unless an
+  admin switches it on.
 
   The cleanup takes only requests nobody worked on: one that staff
   assigned, moved out of `open`, attached a file to, or wrote a reply or
@@ -48,6 +49,9 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   @cleanup_days_key "customer_support_unconfirmed_cleanup_days"
   @default_days 90
   @min_days 30
+  # A hundred years: nothing is that old, so a larger stored number deletes no
+  # more than it asks for, and the date arithmetic stays within reach.
+  @max_days 36_500
   @day_choices [30, 60, 90, 180, 365]
 
   @doc "Settings key that turns the automatic cleanup on (default off)."
@@ -70,16 +74,31 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
 
   @doc """
   The cleanup age in days: the stored setting, #{@default_days} when unset or
-  unreadable, and never fewer than #{@min_days}.
+  unreadable, never fewer than #{@min_days} and never more than #{@max_days}.
   """
   @spec cleanup_days() :: pos_integer()
   def cleanup_days do
-    @cleanup_days_key
-    |> Settings.get_setting(Integer.to_string(@default_days))
-    |> to_string()
-    |> Integer.parse()
-    |> case do
-      {days, ""} -> max(days, @min_days)
+    case fetch_cleanup_days() do
+      {:ok, days} -> days
+      :error -> @default_days
+    end
+  end
+
+  # The same, but telling a setting nobody stored (the default applies) from
+  # one that could not be read: deleting on a guess would take requests that a
+  # longer stored period keeps.
+  defp fetch_cleanup_days do
+    case Settings.fetch_setting_cached(@cleanup_days_key) do
+      {:ok, value} -> {:ok, parse_days(value)}
+      :error -> :error
+    end
+  end
+
+  # Strict on purpose: core's integer reader would take "30abc" or "3.5" by
+  # their leading digits, a shorter period than the default they mean here.
+  defp parse_days(value) do
+    case Integer.parse(value || "") do
+      {days, ""} -> days |> max(@min_days) |> min(@max_days)
       _ -> @default_days
     end
   end
@@ -204,14 +223,30 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   @doc """
   The daily cleanup: does nothing (`{:ok, 0}`) unless the module and the
   cleanup setting are on; otherwise deletes unconfirmed requests older than
-  `cleanup_days/0`.
+  `cleanup_days/0`. A run that cannot read that period deletes nothing and
+  logs a warning.
   """
   @spec run_cleanup() :: {:ok, non_neg_integer()}
   def run_cleanup do
     if PhoenixKitCustomerSupport.enabled?() and cleanup_enabled?() do
-      purge_older_than(cleanup_days())
+      purge_stored_period()
     else
       {:ok, 0}
+    end
+  end
+
+  defp purge_stored_period do
+    case fetch_cleanup_days() do
+      {:ok, days} ->
+        purge_older_than(days)
+
+      :error ->
+        Logger.warning(
+          "[CustomerSupport] unconfirmed request cleanup skipped: " <>
+            "#{@cleanup_days_key} could not be read"
+        )
+
+        {:ok, 0}
     end
   end
 

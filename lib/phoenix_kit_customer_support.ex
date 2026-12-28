@@ -199,7 +199,7 @@ defmodule PhoenixKitCustomerSupport do
   def module_name, do: "Customer Support"
 
   @impl PhoenixKit.Module
-  def version, do: "0.6.0"
+  def version, do: "0.7.0"
 
   @impl PhoenixKit.Module
   def route_module, do: PhoenixKitCustomerSupport.Routes
@@ -554,7 +554,7 @@ defmodule PhoenixKitCustomerSupport do
     |> maybe_filter_by_user(Keyword.get(opts, :user_uuid))
     |> maybe_filter_by_assigned_to(Keyword.get(opts, :assigned_to_uuid))
     |> maybe_filter_by_status(Keyword.get(opts, :status))
-    |> maybe_search_tickets(Keyword.get(opts, :search))
+    |> search_tickets(Keyword.get(opts, :search))
     |> then(fn query ->
       if Keyword.get(opts, :include_unverified_guests, false),
         do: query,
@@ -619,6 +619,14 @@ defmodule PhoenixKitCustomerSupport do
     # assignment event.
     new_status = if current.status == "open", do: "in_progress", else: current.status
 
+    if old_assignee_uuid == handler_uuid and new_status == current.status,
+      do: assignee_unchanged(current),
+      else: write_assignment(current, handler_uuid, new_status, changed_by)
+  end
+
+  defp write_assignment(current, handler_uuid, new_status, changed_by) do
+    old_assignee_uuid = current.assigned_to_uuid
+
     with {:ok, updated} <-
            write_ticket(current, %{assigned_to_uuid: handler_uuid, status: new_status}) do
       create_status_history(
@@ -635,6 +643,13 @@ defmodule PhoenixKitCustomerSupport do
          fn -> Events.broadcast_ticket_assigned(updated, old_assignee_uuid, handler_uuid) end
        ]}
     end
+  end
+
+  # Another staff member already made the same change: no second history row.
+  # Still announced as updated, for the title an edit may have written.
+  defp assignee_unchanged(current) do
+    ticket = repo().preload(current, [:user, :assigned_to])
+    {:ok, ticket, [fn -> Events.broadcast_ticket_updated(ticket) end]}
   end
 
   # A row that is gone falls back to the caller's copy, whose update then
@@ -681,10 +696,11 @@ defmodule PhoenixKitCustomerSupport do
   Removes a ticket's assignee, recorded in the status history like an
   assignment (`from == to`, note "Unassigned") and broadcast as
   `{:ticket_assigned, ticket, old_assignee_uuid, nil}`. The status is left
-  as it is. An unassigned ticket is returned unchanged.
+  as it is. Decided on the row as it is now, like an assignment: a caller's
+  copy that already shows no assignee does not skip the lock, so a ticket
+  assigned meanwhile is still unassigned. A ticket that is unassigned now
+  is returned unchanged (announced as updated, as a repeated assignment is).
   """
-  def unassign_ticket(%Ticket{assigned_to_uuid: nil} = ticket, _changed_by), do: {:ok, ticket}
-
   def unassign_ticket(%Ticket{} = ticket, changed_by) do
     commit_and_broadcast(fn -> do_unassign(ticket, changed_by) end)
   end
@@ -692,6 +708,12 @@ defmodule PhoenixKitCustomerSupport do
   defp do_unassign(ticket, changed_by) do
     current = lock_current(ticket)
 
+    if is_nil(current.assigned_to_uuid),
+      do: assignee_unchanged(current),
+      else: clear_assignee(current, changed_by)
+  end
+
+  defp clear_assignee(current, changed_by) do
     with {:ok, updated} <- write_ticket(current, %{assigned_to_uuid: nil}) do
       create_status_history(
         current.uuid,
@@ -770,7 +792,10 @@ defmodule PhoenixKitCustomerSupport do
   end
 
   @doc """
-  Reopens a closed or resolved ticket.
+  Reopens a closed or resolved ticket, or returns an in-progress one to open.
+
+  Reopening a closed or resolved ticket answers `{:error, :reopen_not_allowed}`
+  while the `customer_support_allow_reopen` setting is off.
 
   ## Parameters
 
@@ -784,47 +809,55 @@ defmodule PhoenixKitCustomerSupport do
       {:ok, %Ticket{status: "open"}}
   """
   def reopen_ticket(%Ticket{} = ticket, changed_by, reason \\ nil) do
-    if Settings.get_boolean_setting("customer_support_allow_reopen", true) do
-      transition_status(ticket, "open", changed_by, reason)
-    else
-      {:error, :reopen_not_allowed}
-    end
+    transition_status(ticket, "open", changed_by, reason)
   end
 
+  # Decided on the row as it is now, like an assignment: the caller's copy may
+  # be from before another staff member changed the status.
   defp transition_status(%Ticket{} = ticket, new_status, changed_by, reason \\ nil) do
-    changed_by_uuid = get_user_uuid(changed_by)
-    old_status = ticket.status
+    commit_and_broadcast(fn ->
+      current = lock_current(ticket)
+      old_status = current.status
 
-    if Ticket.valid_transition?(old_status, new_status) do
-      commit_and_broadcast(fn ->
-        attrs = %{status: new_status}
+      with :ok <- check_transition(old_status, new_status),
+           {:ok, updated} <- write_ticket(current, status_attrs(new_status)) do
+        create_status_history(
+          current.uuid,
+          get_user_uuid(changed_by),
+          old_status,
+          new_status,
+          reason
+        )
 
-        attrs =
-          case new_status do
-            "resolved" ->
-              Map.put(attrs, :resolved_at, UtilsDate.utc_now())
+        {:ok, updated,
+         [fn -> Events.broadcast_ticket_status_changed(updated, old_status, new_status) end]}
+      end
+    end)
+  end
 
-            "closed" ->
-              Map.put(attrs, :closed_at, UtilsDate.utc_now())
+  defp check_transition(old_status, new_status) do
+    cond do
+      not Ticket.valid_transition?(old_status, new_status) ->
+        {:error, :invalid_transition}
 
-            "open" ->
-              Map.merge(attrs, %{resolved_at: nil, closed_at: nil})
+      reopening?(old_status, new_status) and not reopen_allowed?() ->
+        {:error, :reopen_not_allowed}
 
-            _ ->
-              attrs
-          end
-
-        with {:ok, updated} <- write_ticket(ticket, attrs) do
-          create_status_history(ticket.uuid, changed_by_uuid, old_status, new_status, reason)
-
-          {:ok, updated,
-           [fn -> Events.broadcast_ticket_status_changed(updated, old_status, new_status) end]}
-        end
-      end)
-    else
-      {:error, :invalid_transition}
+      true ->
+        :ok
     end
   end
+
+  # Returning an in-progress ticket to open is not a reopening.
+  defp reopening?(old_status, new_status),
+    do: new_status == "open" and old_status in ["resolved", "closed"]
+
+  defp reopen_allowed?, do: Settings.get_boolean_setting("customer_support_allow_reopen", true)
+
+  defp status_attrs("resolved"), do: %{status: "resolved", resolved_at: UtilsDate.utc_now()}
+  defp status_attrs("closed"), do: %{status: "closed", closed_at: UtilsDate.utc_now()}
+  defp status_attrs("open"), do: %{status: "open", resolved_at: nil, closed_at: nil}
+  defp status_attrs(status), do: %{status: status}
 
   defp create_status_history(ticket_uuid, changed_by_uuid, from_status, to_status, reason) do
     %TicketStatusHistory{}
@@ -852,7 +885,10 @@ defmodule PhoenixKitCustomerSupport do
   - `attrs` - Comment attributes (content, optional parent_id)
   - `opts` - `as_customer: true` for the ticket's own customer: under the
     ticket's row lock, refuses with `{:error, :closed}` on a closed ticket
-    and `{:error, :not_found}` when the ticket is gone or not theirs
+    and `{:error, :not_found}` when the ticket is gone or not theirs;
+    `file_uuids: [...]` attaches stored files in the same transaction, so a
+    page that reloads on the broadcast already sees them (a file deleted
+    meanwhile is left out)
 
   ## Examples
 
@@ -878,6 +914,7 @@ defmodule PhoenixKitCustomerSupport do
            |> repo().insert() do
         {:ok, comment} ->
           increment_comment_count(ticket_uuid)
+          attach_comment_files(comment, Keyword.get(opts, :file_uuids, []))
           ticket = repo().get(Ticket, ticket_uuid)
           {comment, ticket}
 
@@ -897,6 +934,23 @@ defmodule PhoenixKitCustomerSupport do
       error ->
         error
     end
+  end
+
+  # The savepoint keeps one refused row (its file is gone) from aborting the
+  # comment's transaction.
+  defp attach_comment_files(comment, file_uuids) do
+    file_uuids
+    |> Enum.uniq()
+    |> Enum.with_index(1)
+    |> Enum.each(fn {file_uuid, position} ->
+      %TicketAttachment{}
+      |> TicketAttachment.changeset(%{
+        comment_uuid: comment.uuid,
+        file_uuid: file_uuid,
+        position: position
+      })
+      |> repo().insert(mode: :savepoint)
+    end)
   end
 
   # Under the ticket's row lock, so a close committed by staff while the
@@ -1278,11 +1332,14 @@ defmodule PhoenixKitCustomerSupport do
     where(query, [t], t.status in ^statuses)
   end
 
-  defp maybe_search_tickets(query, nil), do: query
-  defp maybe_search_tickets(query, ""), do: query
+  @doc false
+  # Shared with `UnconfirmedRequests`, so both lists search alike.
+  def search_tickets(query, search) when search in [nil, ""], do: query
 
-  defp maybe_search_tickets(query, search) do
-    search_pattern = "%#{search}%"
+  def search_tickets(query, search) do
+    # `%` and `_` are searched for as typed (an address often has a `_`).
+    search_pattern = "%" <> String.replace(search, ["\\", "%", "_"], &("\\" <> &1)) <> "%"
+
     # A guest request has no user to search by: match its name and email.
     where(
       query,

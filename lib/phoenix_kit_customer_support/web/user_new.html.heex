@@ -11,9 +11,9 @@
 
   <div class="card bg-base-100 shadow">
     <div class="card-body">
-      <h1 class="card-title text-2xl mb-6">{gettext("Create New Ticket")}</h1>
+      <h1 class="card-title text-2xl mb-6">{cs_gettext("Create New Ticket")}</h1>
 
-      <.form for={@form} phx-change="validate" phx-submit="save" class="space-y-6">
+      <.form for={@form} id="new-ticket-form" phx-change="validate" phx-submit="save" class="space-y-6">
         <%!-- Title Field --%>
         <div class="fieldset">
           <label class="label">
@@ -24,7 +24,7 @@
             name="ticket[title]"
             value={@form[:title].value}
             class={"input w-full #{if @form[:title].errors != [], do: "input-error"}"}
-            placeholder={gettext("Brief description of your issue")}
+            placeholder={cs_gettext("Brief description of your issue")}
             required
           />
           <.error :for={msg <- @form[:title].errors |> Enum.map(&translate_error/1)}>{msg}</.error>
@@ -38,7 +38,7 @@
           <textarea
             name="ticket[description]"
             class={"textarea w-full h-40 #{if @form[:description].errors != [], do: "textarea-error"}"}
-            placeholder={gettext("Please describe your issue in detail...")}
+            placeholder={cs_gettext("Please describe your issue in detail...")}
             required
           >{@form[:description].value}</textarea>
           <.error :for={msg <- @form[:description].errors |> Enum.map(&translate_error/1)}>
@@ -50,7 +50,7 @@
         <%= if @attachments_enabled do %>
           <div class="fieldset">
             <label class="label">
-              <span class="fieldset-legend font-medium">{gettext("Attachments")}</span>
+              <span class="fieldset-legend font-medium">{cs_gettext("Attachments")}</span>
               <span class="fieldset-label text-base-content/50">{gettext("Optional")}</span>
             </label>
 
@@ -111,11 +111,11 @@
                   <span>
                     <%= case msg do %>
                       <% :too_large -> %>
-                        {gettext("File is too large")}
+                        {cs_gettext("File is too large")}
                       <% :too_many_files -> %>
                         {gettext("Too many files")}
                       <% :not_accepted -> %>
-                        {gettext("File type not accepted")}
+                        {cs_gettext("File type not accepted")}
                       <% _ -> %>
                         {inspect(msg)}
                     <% end %>
@@ -142,10 +142,10 @@
                   <div class="flex flex-col items-center gap-2">
                     <.icon name="hero-cloud-arrow-up" class="w-8 h-8 text-primary" />
                     <span class="text-sm font-medium">
-                      {gettext("Drop files here or click to upload")}
+                      {cs_gettext("Drop files here or click to upload")}
                     </span>
                     <span class="text-xs text-base-content/50">
-                      {gettext("Images, PDFs, documents (max 10MB each, up to 5 files)")}
+                      {cs_gettext("Images, PDFs, documents (max 10MB each, up to 5 files)")}
                     </span>
                   </div>
                   <.live_file_input upload={@uploads.attachments} class="hidden" />
@@ -165,7 +165,7 @@
           </.link>
           <button type="submit" class="btn btn-primary">
             <.icon name="hero-paper-airplane" class="w-5 h-5" />
-            {gettext("Submit Ticket")}
+            {cs_gettext("Submit Ticket")}
           </button>
         </div>
       </.form>

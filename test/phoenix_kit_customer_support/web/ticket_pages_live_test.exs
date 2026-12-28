@@ -180,6 +180,141 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
     end
   end
 
+  describe "live updates of the lists" do
+    test "a ticket another staff member takes leaves the Unassigned filter; the cards follow",
+         %{conn: conn, me: me} do
+      ticket = ticket_fixture(user_fixture())
+      {:ok, view, html} = live(conn, "/admin/customer-support/tickets?assigned_to=unassigned")
+      assert html =~ ticket.title
+
+      {:ok, _} = PhoenixKitCustomerSupport.assign_ticket(ticket, me.uuid, me)
+      refute render(view) =~ ticket.title
+    end
+
+    test "a ticket that changes status leaves the status filter", %{conn: conn, me: me} do
+      ticket = ticket_fixture(me)
+      {:ok, staff, _} = live(conn, "/admin/customer-support/tickets?status=open")
+      {:ok, mine, _} = live(conn, "/dashboard/customer-support/tickets?status=open")
+      assert render(staff) =~ ticket.title
+      assert render(mine) =~ ticket.title
+
+      {:ok, _} = PhoenixKitCustomerSupport.resolve_ticket(ticket, me)
+      refute render(staff) =~ ticket.title
+      refute render(mine) =~ ticket.title
+    end
+
+    test "a new ticket is not put on top of a later page", %{conn: conn, me: me} do
+      {:ok, _} = Settings.update_setting("customer_support_per_page", "10")
+      for _ <- 1..11, do: ticket_fixture(me)
+      {:ok, staff, _} = live(conn, "/admin/customer-support/tickets?page=2")
+      {:ok, mine, _} = live(conn, "/dashboard/customer-support/tickets?page=2")
+
+      new = ticket_fixture(me, %{"title" => "Brand new one"})
+      refute render(staff) =~ new.title
+      refute render(mine) =~ new.title
+
+      {:ok, _} = Settings.update_setting("customer_support_per_page", "20")
+    end
+
+    test "a blank search is no search" do
+      alias PhoenixKitCustomerSupport.Web.ListParams
+      assert ListParams.search("  ") == nil
+      assert ListParams.search(" refund ") == "refund"
+    end
+  end
+
+  describe "the customer's ticket page" do
+    test "follows staff replies and status changes and keeps the typed text",
+         %{conn: conn, me: me} do
+      ticket = ticket_fixture(me)
+      staff = user_fixture()
+      {:ok, view, _} = live(conn, "/dashboard/customer-support/tickets/#{ticket.uuid}")
+
+      view
+      |> element("#add-comment-form")
+      |> render_change(%{"comment" => %{"content" => "Half-written"}})
+
+      {:ok, _} =
+        PhoenixKitCustomerSupport.create_internal_note(ticket.uuid, staff.uuid, %{
+          content: "Between us"
+        })
+
+      {:ok, _} =
+        PhoenixKitCustomerSupport.create_comment(ticket.uuid, staff.uuid, %{content: "On it"})
+
+      html = render(view)
+      assert html =~ "On it"
+      refute html =~ "Between us"
+      assert view |> element("#add-comment-form textarea") |> render() =~ "Half-written"
+
+      {:ok, _} = PhoenixKitCustomerSupport.close_ticket(ticket, staff)
+      assert has_element?(view, "#ticket-closed-note")
+    end
+
+    test "sending a comment empties the field", %{conn: conn, me: me} do
+      ticket = ticket_fixture(me)
+      {:ok, view, _} = live(conn, "/dashboard/customer-support/tickets/#{ticket.uuid}")
+      form = element(view, "#add-comment-form")
+      render_change(form, %{"comment" => %{"content" => "Sent text"}})
+      render_submit(form, %{"comment" => %{"content" => "Sent text"}})
+
+      refute view |> element("#add-comment-form textarea") |> render() =~ "Sent text"
+      assert render(view) =~ "Sent text"
+    end
+
+    test "leaves when the ticket is deleted or no longer theirs", %{conn: conn, me: me} do
+      for change <- [
+            &PhoenixKitCustomerSupport.delete_ticket/1,
+            &PhoenixKitCustomerSupport.update_ticket(&1, %{"user_uuid" => user_fixture().uuid})
+          ] do
+        ticket = ticket_fixture(me)
+        {:ok, view, _} = live(conn, "/dashboard/customer-support/tickets/#{ticket.uuid}")
+        {:ok, _} = change.(ticket)
+        assert_redirect(view, "/dashboard/customer-support/tickets")
+      end
+    end
+
+    test "reads in the visitor's language, the status as an adjective", %{conn: conn, me: me} do
+      backend = PhoenixKitCustomerSupport.Gettext
+      original = Gettext.get_locale(backend)
+      on_exit(fn -> Gettext.put_locale(backend, original) end)
+      Gettext.put_locale(backend, "ru")
+      ticket = ticket_fixture(me)
+
+      # The static render runs in this process, so it sees the locale set here.
+      for path <- ["", "/#{ticket.uuid}"] do
+        html =
+          conn |> get("/dashboard/customer-support/tickets#{path}") |> html_response(200)
+
+        assert html =~ ~r/>\s*Открыт\s*</
+      end
+
+      html = conn |> get("/dashboard/customer-support/tickets/new") |> html_response(200)
+      assert html =~ "Создать новый тикет"
+    end
+  end
+
+  describe "staff drafts" do
+    test "a half-written reply and note survive a change made elsewhere",
+         %{conn: conn, me: me} do
+      ticket = ticket_fixture(user_fixture())
+      {:ok, view, _} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
+
+      for {id, internal, text} <- [
+            {"#public-comment-form", "false", "My reply"},
+            {"#internal-note-form", "true", "My note"}
+          ] do
+        view
+        |> element(id)
+        |> render_change(%{"comment" => %{"content" => text, "is_internal" => internal}})
+      end
+
+      {:ok, _} = PhoenixKitCustomerSupport.start_progress(ticket, me)
+      assert view |> element("#public-comment-form textarea") |> render() =~ "My reply"
+      assert view |> element("#internal-note-form textarea") |> render() =~ "My note"
+    end
+  end
+
   describe "extreme URL params" do
     test "a page past the end shows the last page; a NUL in the search is dropped",
          %{conn: conn, me: me} do
@@ -283,8 +418,8 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
       ticket = ticket_fixture(me)
       {:ok, view, _html} = live(conn, "/dashboard/customer-support/tickets/#{ticket.uuid}")
 
-      # Closed by staff while the customer's page was open.
-      {:ok, _} = PhoenixKitCustomerSupport.close_ticket(ticket, user_fixture())
+      # Closed while the page was open, and the page has not heard of it yet.
+      ticket |> Ecto.Changeset.change(status: "closed") |> Repo.update!()
 
       view
       |> element("#add-comment-form")
@@ -437,6 +572,38 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
       assert [entry] = history(ticket)
       assert entry.reason == "Assigned to #{assignee.email}"
       assert entry.changed_by_uuid == me.uuid
+    end
+
+    test "a refused save keeps what was submitted and says why", %{conn: conn} do
+      ticket = ticket_fixture(user_fixture())
+      current = user_fixture()
+      {:ok, ticket} = PhoenixKitCustomerSupport.assign_ticket(ticket, current.uuid, current)
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}/edit")
+      form = element(view, "#edit-ticket-form")
+      option = "option[value='#{current.uuid}'][selected]"
+
+      # Unassigned was chosen, the title refused: the choice must not flip back.
+      render_submit(form, %{
+        "ticket" => %{
+          "title" => String.duplicate("a", 256),
+          "description" => "Body",
+          "assigned_to_uuid" => ""
+        }
+      })
+
+      refute has_element?(view, option)
+
+      html =
+        render_submit(form, %{
+          "ticket" => %{
+            "title" => "Retitled",
+            "description" => "Body",
+            "assigned_to_uuid" => Ecto.UUID.generate()
+          }
+        })
+
+      assert html =~ "does not exist"
+      assert has_element?(view, "input[name='ticket[title]'][value='Retitled']")
     end
 
     test "a refused assignment saves nothing", %{conn: conn} do

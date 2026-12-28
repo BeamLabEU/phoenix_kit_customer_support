@@ -43,20 +43,20 @@
 
         <%!-- Per Page --%>
         <div class="fieldset">
-          <label class="label">
+          <label class="label" for="per-page">
             <span class="fieldset-legend font-medium">{gettext("Tickets Per Page")}</span>
           </label>
-          <label class="select w-full max-w-xs">
-            <select
-              phx-change="update_per_page"
-              name="per_page"
-            >
-              <option value="10" selected={@per_page == 10}>10</option>
-              <option value="20" selected={@per_page == 20}>20</option>
-              <option value="50" selected={@per_page == 50}>50</option>
-              <option value="100" selected={@per_page == 100}>100</option>
-            </select>
-          </label>
+          <%!-- LiveView sends a change event only from inside a form. --%>
+          <form id="per-page-form" phx-change="update_per_page">
+            <label class="select w-full max-w-xs">
+              <select id="per-page" name="per_page">
+                <option value="10" selected={@per_page == 10}>10</option>
+                <option value="20" selected={@per_page == 20}>20</option>
+                <option value="50" selected={@per_page == 50}>50</option>
+                <option value="100" selected={@per_page == 100}>100</option>
+              </select>
+            </label>
+          </form>
         </div>
       </div>
     </div>

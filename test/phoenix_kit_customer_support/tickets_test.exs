@@ -209,6 +209,106 @@ defmodule PhoenixKitCustomerSupport.TicketsTest do
     end
   end
 
+  describe "changes decided on the current row" do
+    test "a status change from a stale copy is checked against the ticket as it is" do
+      staff = user_fixture()
+      stale = ticket_fixture(user_fixture())
+      {:ok, _} = PhoenixKitCustomerSupport.close_ticket(stale, staff)
+
+      assert {:error, :invalid_transition} =
+               PhoenixKitCustomerSupport.start_progress(stale, staff)
+
+      current = Repo.get!(Ticket, stale.uuid)
+      assert current.status == "closed"
+      assert current.closed_at
+      assert length(PhoenixKitCustomerSupport.get_status_history(stale.uuid)) == 2
+    end
+
+    test "repeating another staff member's assignment or unassignment writes no history" do
+      staff = user_fixture()
+      stale = ticket_fixture(user_fixture())
+      {:ok, assigned} = PhoenixKitCustomerSupport.assign_ticket(stale, staff.uuid, staff)
+      {:ok, again} = PhoenixKitCustomerSupport.assign_ticket(stale, staff.uuid, staff)
+      assert again.assigned_to.uuid == staff.uuid
+
+      {:ok, _} = PhoenixKitCustomerSupport.unassign_ticket(assigned, staff)
+      {:ok, unassigned} = PhoenixKitCustomerSupport.unassign_ticket(assigned, staff)
+      assert unassigned.assigned_to_uuid == nil
+
+      reasons =
+        stale.uuid |> PhoenixKitCustomerSupport.get_status_history() |> Enum.map(& &1.reason)
+
+      assert Enum.sort(reasons) == Enum.sort([nil, "Assigned to #{staff.email}", "Unassigned"])
+    end
+
+    test "an unassign from a copy that shows no assignee still reaches the row" do
+      staff = user_fixture()
+      stale = ticket_fixture(user_fixture())
+      {:ok, _} = PhoenixKitCustomerSupport.assign_ticket(stale, staff.uuid, staff)
+
+      # The caller's copy predates the assignment and shows no assignee.
+      assert stale.assigned_to_uuid == nil
+
+      assert {:ok, %Ticket{assigned_to_uuid: nil}} =
+               PhoenixKitCustomerSupport.unassign_ticket(stale, staff)
+
+      assert Repo.get!(Ticket, stale.uuid).assigned_to_uuid == nil
+    end
+
+    test "with reopening off, in progress still returns to open; closed does not" do
+      staff = user_fixture()
+
+      {:ok, _} =
+        PhoenixKit.Settings.update_boolean_setting("customer_support_allow_reopen", false)
+
+      {:ok, started} =
+        PhoenixKitCustomerSupport.start_progress(ticket_fixture(user_fixture()), staff)
+
+      assert {:ok, %Ticket{status: "open"} = open} =
+               PhoenixKitCustomerSupport.reopen_ticket(started, staff)
+
+      {:ok, closed} = PhoenixKitCustomerSupport.close_ticket(open, staff)
+
+      assert {:error, :reopen_not_allowed} =
+               PhoenixKitCustomerSupport.reopen_ticket(closed, staff)
+
+      {:ok, _} = PhoenixKit.Settings.update_boolean_setting("customer_support_allow_reopen", true)
+    end
+  end
+
+  describe "search" do
+    test "takes % and _ as typed" do
+      user = user_fixture()
+      ticket_fixture(user, %{"title" => "a_b at 50% off"})
+      ticket_fixture(user, %{"title" => "axb at 500 off"})
+
+      for search <- ["a_b", "50%"] do
+        assert [%Ticket{title: "a_b at 50% off"}] =
+                 PhoenixKitCustomerSupport.list_tickets(user_uuid: user.uuid, search: search)
+      end
+
+      assert PhoenixKitCustomerSupport.count_tickets(user_uuid: user.uuid, search: "\\") == 0
+    end
+  end
+
+  describe "create_comment/4 with files" do
+    test "attaches them in the comment's transaction and leaves out a missing one" do
+      user = user_fixture()
+      ticket = ticket_fixture(user)
+      [a, b] = [file_fixture(user), file_fixture(user)]
+
+      assert {:ok, comment} =
+               PhoenixKitCustomerSupport.create_comment(ticket.uuid, user.uuid, %{content: "x"},
+                 as_customer: true,
+                 file_uuids: [a.uuid, Ecto.UUID.generate(), b.uuid]
+               )
+
+      attached = PhoenixKitCustomerSupport.list_comment_attachments(comment.uuid)
+      assert Enum.map(attached, & &1.file_uuid) == [a.uuid, b.uuid]
+      assert Repo.get!(Ticket, ticket.uuid).comment_count == 1
+    end
+  end
+
   describe "a reference to a missing row" do
     test "comes back as a changeset error on every table, not a raise" do
       user = user_fixture()

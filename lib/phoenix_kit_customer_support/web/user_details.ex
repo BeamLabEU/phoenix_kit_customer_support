@@ -10,6 +10,8 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
   - Internal notes (is_internal: true) are hidden from users
   - Users cannot change ticket status
   - A closed ticket takes no more comments (as on the guest page)
+
+  The page follows staff replies and changes while it is open.
   """
   use PhoenixKitWeb, :live_view
 
@@ -19,6 +21,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitCustomerSupport
+  alias PhoenixKitCustomerSupport.Events
   alias PhoenixKitCustomerSupport.Ticket
   alias PhoenixKitCustomerSupport.Uploads
 
@@ -33,7 +36,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
         nil ->
           {:ok,
            socket
-           |> put_flash(:error, gettext("Ticket not found"))
+           |> put_flash(:error, cs_gettext("Ticket not found"))
            |> push_navigate(to: Routes.path("/dashboard/customer-support/tickets"))}
 
         ticket ->
@@ -60,6 +63,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
               |> load_public_comments()
               |> load_attachments()
               |> maybe_allow_comment_upload(attachments_enabled)
+              |> subscribe()
 
             {:ok, socket}
           end
@@ -67,9 +71,14 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
     else
       {:ok,
        socket
-       |> put_flash(:error, gettext("Tickets module is not enabled"))
+       |> put_flash(:error, cs_gettext("Tickets module is not enabled"))
        |> push_navigate(to: Routes.path("/dashboard"))}
     end
+  end
+
+  defp subscribe(socket) do
+    if connected?(socket), do: Events.subscribe_to_ticket(socket.assigns.ticket.uuid)
+    socket
   end
 
   defp maybe_allow_comment_upload(socket, true) do
@@ -120,7 +129,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
           socket,
           :upload_errors,
           socket.assigns.upload_errors ++
-            [gettext("Failed to store \"%{name}\". Please try again.", name: name)]
+            [cs_gettext("Failed to store \"%{name}\". Please try again.", name: name)]
         )
     end
   end
@@ -137,15 +146,22 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
     content = Map.get(params, "content", "") |> String.trim()
 
     if content == "" do
-      {:noreply, put_flash(socket, :error, gettext("Comment cannot be empty"))}
+      {:noreply, put_flash(socket, :error, cs_gettext("Comment cannot be empty"))}
     else
       create_comment(socket, ticket, current_user, content)
     end
   end
 
+  # The typed text is kept here: a render caused by anything else (an upload,
+  # a staff reply) would otherwise empty the field.
+  @impl true
+  def handle_event("validate", %{"comment" => %{"content" => content}}, socket)
+      when is_binary(content) do
+    {:noreply, assign(socket, :comment_content, content)}
+  end
+
   @impl true
   def handle_event("validate", _params, socket) do
-    # Handle file upload validation
     {:noreply, socket}
   end
 
@@ -166,6 +182,21 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
      |> assign(:pending_comment_file_uuids, pending_file_uuids)
      |> assign(:pending_comment_files, pending_files)}
   end
+
+  # Staff replied, or changed the status, the assignee or the text. An internal
+  # note is staff's own: nothing here reacts to it.
+  @impl true
+  def handle_info({:ticket_updated, _ticket}, socket), do: {:noreply, refresh(socket)}
+  def handle_info({:ticket_deleted, _ticket}, socket), do: {:noreply, refresh(socket)}
+
+  def handle_info({:comment_created, _comment, _ticket}, socket),
+    do: {:noreply, refresh(socket)}
+
+  def handle_info({event, _ticket, _old, _new}, socket)
+      when event in [:ticket_status_changed, :ticket_assigned],
+      do: {:noreply, refresh(socket)}
+
+  def handle_info(_message, socket), do: {:noreply, socket}
 
   # Private functions
 
@@ -201,46 +232,55 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
            ticket.uuid,
            current_user.uuid,
            %{content: content},
-           as_customer: true
+           as_customer: true,
+           file_uuids: pending_file_uuids
          ) do
-      {:ok, comment} ->
-        # Attach any pending files to the comment
-        Enum.each(pending_file_uuids, fn file_uuid ->
-          PhoenixKitCustomerSupport.add_attachment_to_comment(comment.uuid, file_uuid)
-        end)
-
+      {:ok, _comment} ->
         {:noreply,
          socket
-         |> put_flash(:info, gettext("Comment added"))
+         |> put_flash(:info, cs_gettext("Comment added"))
          |> assign(:comment_content, "")
          |> assign(:pending_comment_file_uuids, [])
          |> assign(:pending_comment_files, [])
-         |> reload_ticket()
-         |> load_public_comments()}
+         |> assign(:upload_errors, [])
+         |> refresh()}
 
       {:error, :closed} ->
-        {:noreply, socket |> put_flash(:error, closed_message()) |> reload_ticket()}
+        {:noreply, socket |> put_flash(:error, closed_message()) |> refresh()}
 
       {:error, :not_found} ->
-        {:noreply,
-         socket
-         |> put_flash(:error, gettext("Ticket not found"))
-         |> push_navigate(to: Routes.path("/dashboard/customer-support/tickets"))}
+        {:noreply, ticket_gone(socket)}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, gettext("Failed to add comment"))}
+        {:noreply, put_flash(socket, :error, cs_gettext("Failed to add comment"))}
     end
   end
 
   defp closed_message, do: cs_gettext("This ticket is closed and no longer takes replies.")
 
-  defp reload_ticket(socket) do
-    ticket =
-      PhoenixKitCustomerSupport.get_ticket!(socket.assigns.ticket.uuid,
-        preload: [:user, :assigned_to]
-      )
+  # Ownership is checked again: a ticket that is no longer this customer's
+  # leaves the page like one that was deleted.
+  defp refresh(socket) do
+    user_uuid = socket.assigns.current_user.uuid
 
-    assign(socket, :ticket, ticket)
+    case PhoenixKitCustomerSupport.get_ticket(socket.assigns.ticket.uuid,
+           preload: [:user, :assigned_to]
+         ) do
+      %Ticket{user_uuid: ^user_uuid} = ticket ->
+        socket
+        |> assign(:ticket, ticket)
+        |> load_public_comments()
+        |> load_attachments()
+
+      _ ->
+        ticket_gone(socket)
+    end
+  end
+
+  defp ticket_gone(socket) do
+    socket
+    |> put_flash(:error, cs_gettext("Ticket not found"))
+    |> push_navigate(to: Routes.path("/dashboard/customer-support/tickets"))
   end
 
   defp maybe_cancel_errored(socket) do

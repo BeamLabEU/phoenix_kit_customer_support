@@ -188,14 +188,15 @@
               )}
             </span>
           </div>
-          <form phx-submit="add_comment" class="space-y-4">
+          <form id="public-comment-form" phx-change="draft_changed" phx-submit="add_comment" class="space-y-4">
             <input type="hidden" name="comment[is_internal]" value="false" />
             <textarea
               name="comment[content]"
               class="textarea w-full"
               rows="3"
               placeholder={cs_gettext("Write a public reply...")}
-            ></textarea>
+              phx-debounce="300"
+            >{@comment_draft}</textarea>
             <div class="flex justify-end">
               <button type="submit" class="btn btn-primary">
                 {cs_gettext("Add Comment")}
@@ -280,14 +281,15 @@
 
             <%!-- Add Internal Note Form --%>
             <div class="divider"></div>
-            <form phx-submit="add_comment" class="space-y-4">
+            <form id="internal-note-form" phx-change="draft_changed" phx-submit="add_comment" class="space-y-4">
               <input type="hidden" name="comment[is_internal]" value="true" />
               <textarea
                 name="comment[content]"
                 class="textarea textarea-warning w-full"
                 rows="3"
                 placeholder={cs_gettext("Write an internal note (not visible to customer)...")}
-              ></textarea>
+                phx-debounce="300"
+              >{@note_draft}</textarea>
               <div class="flex justify-end">
                 <button type="submit" class="btn btn-warning">
                   {cs_gettext("Add Internal Note")}

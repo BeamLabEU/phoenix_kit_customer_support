@@ -7,6 +7,8 @@ defmodule PhoenixKitCustomerSupport.Web.UserNew do
   """
   use PhoenixKitWeb, :live_view
 
+  import PhoenixKitCustomerSupport.Web.ModuleGettext
+
   alias PhoenixKit.Settings
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitCustomerSupport
@@ -30,7 +32,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserNew do
 
       socket =
         socket
-        |> assign(:page_title, gettext("New Ticket"))
+        |> assign(:page_title, cs_gettext("New Ticket"))
         |> assign(:current_user, current_user)
         |> assign(:ticket, ticket)
         |> assign(:form, to_form(changeset))
@@ -44,7 +46,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserNew do
     else
       {:ok,
        socket
-       |> put_flash(:error, gettext("Tickets module is not enabled"))
+       |> put_flash(:error, cs_gettext("Tickets module is not enabled"))
        |> push_navigate(to: Routes.path("/dashboard"))}
     end
   end
@@ -93,7 +95,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserNew do
           socket,
           :upload_errors,
           socket.assigns.upload_errors ++
-            [gettext("Failed to store \"%{name}\". Please try again.", name: name)]
+            [cs_gettext("Failed to store \"%{name}\". Please try again.", name: name)]
         )
     end
   end
@@ -140,7 +142,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserNew do
 
         {:noreply,
          socket
-         |> put_flash(:info, gettext("Ticket created successfully"))
+         |> put_flash(:info, cs_gettext("Ticket created successfully"))
          |> push_navigate(to: Routes.path("/dashboard/customer-support/tickets/#{ticket.uuid}"))}
 
       {:error, %Ecto.Changeset{} = changeset} ->

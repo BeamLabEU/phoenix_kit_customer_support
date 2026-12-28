@@ -1,7 +1,7 @@
 <div class="container mx-auto px-4 py-6 max-w-4xl">
   <.admin_page_header
     back={Routes.path("/admin/customer-support/tickets")}
-    title={gettext("Create New Ticket")}
+    title={cs_gettext("Create New Ticket")}
     subtitle={cs_gettext("The ticket is filed under your own account.")}
   />
 
@@ -26,7 +26,7 @@
           id="ticket_title"
           name="ticket[title]"
           value={@form[:title].value}
-          placeholder={gettext("Enter ticket title")}
+          placeholder={cs_gettext("Enter ticket title")}
           class="input w-full"
           required
         />
@@ -50,7 +50,7 @@
           id="ticket_description"
           name="ticket[description]"
           value={@form[:description].value}
-          placeholder={gettext("Describe the issue in detail...")}
+          placeholder={cs_gettext("Describe the issue in detail...")}
           class="textarea w-full h-40"
           required
         ><%= @form[:description].value %></textarea>
@@ -67,7 +67,7 @@
       <%= if @attachments_enabled do %>
         <div class="fieldset">
           <label class="label">
-            <span class="fieldset-legend font-medium">{gettext("Attachments")}</span>
+            <span class="fieldset-legend font-medium">{cs_gettext("Attachments")}</span>
           </label>
 
           <div
@@ -76,10 +76,10 @@
           >
             <.icon name="hero-cloud-arrow-up" class="w-12 h-12 mx-auto text-base-content/40 mb-3" />
             <p class="text-base-content/70 mb-2">
-              {gettext("Drag and drop files here, or click to browse")}
+              {cs_gettext("Drag and drop files here, or click to browse")}
             </p>
             <p class="text-sm text-base-content/50">
-              {gettext("Max 5 files, 10MB each. Supported: images, PDF, DOC, TXT")}
+              {cs_gettext("Max 5 files, 10MB each. Supported: images, PDF, DOC, TXT")}
             </p>
             <.live_file_input upload={@uploads.attachments} class="hidden" />
           </div>
@@ -92,7 +92,7 @@
           <%!-- Pending uploads preview --%>
           <%= if @uploads.attachments.entries != [] do %>
             <div class="mt-4 space-y-2">
-              <h4 class="font-medium text-sm">{gettext("Uploading:")}</h4>
+              <h4 class="font-medium text-sm">{cs_gettext("Uploading:")}</h4>
               <%= for entry <- @uploads.attachments.entries do %>
                 <div class="flex items-center gap-3 bg-base-200 p-2 rounded">
                   <.icon name="hero-document" class="w-5 h-5 text-base-content/60" />
@@ -113,7 +113,7 @@
           <%!-- Already uploaded pending files --%>
           <%= if @pending_files != [] do %>
             <div class="mt-4 space-y-2">
-              <h4 class="font-medium text-sm">{gettext("Attached files:")}</h4>
+              <h4 class="font-medium text-sm">{cs_gettext("Attached files:")}</h4>
               <%= for file <- @pending_files do %>
                 <div class="flex items-center gap-3 bg-base-200 p-2 rounded">
                   <.icon name="hero-document-check" class="w-5 h-5 text-success" />
@@ -137,7 +137,7 @@
       <div class="flex gap-3 pt-4 border-t border-base-200">
         <button type="submit" class="btn btn-primary">
           <.icon name="hero-plus" class="w-4 h-4 mr-2" />
-          {gettext("Create Ticket")}
+          {cs_gettext("Create Ticket")}
         </button>
         <.link navigate={Routes.path("/admin/customer-support/tickets")} class="btn btn-outline">
           {gettext("Cancel")}

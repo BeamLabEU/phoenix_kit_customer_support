@@ -47,6 +47,34 @@ defmodule PhoenixKitCustomerSupport.I18nTest do
     end
   end
 
+  describe "the shipped catalogues" do
+    test "ru and et translate every message, none of them fuzzy" do
+      for locale <- ["ru", "et"] do
+        po =
+          Expo.PO.parse_file!(
+            Application.app_dir(
+              :phoenix_kit_customer_support,
+              "priv/gettext/#{locale}/LC_MESSAGES/default.po"
+            )
+          )
+
+        for message <- po.messages do
+          texts =
+            case message.msgstr do
+              %{} = plurals -> Map.values(plurals)
+              text -> [text]
+            end
+
+          assert Enum.all?(texts, &(IO.iodata_to_binary(&1) != "")),
+                 "#{locale}: #{inspect(message.msgid)} is not translated"
+
+          refute Expo.Message.has_flag?(message, "fuzzy"),
+                 "#{locale}: #{inspect(message.msgid)} is fuzzy"
+        end
+      end
+    end
+  end
+
   describe "the Open status" do
     test "ru reads the status singular and the list heading plural" do
       Gettext.put_locale(CustomerSupportGettext, "ru")

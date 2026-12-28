@@ -145,6 +145,17 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       {:ok, _} = Settings.update_boolean_setting("customer_support_attachments_enabled", true)
     end
 
+    test "a guest who opens the link after staff confirmed by hand is recorded",
+         %{conn: conn} do
+      {:ok, ticket} = UnconfirmedRequests.confirm(guest_request())
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
+      assert has_element?(view, "#ticket-guest", "confirmed by staff")
+
+      {:ok, verified} = GuestRequests.verify(ticket)
+      assert verified.guest_verified_at == ticket.guest_verified_at
+      assert has_element?(view, "#ticket-guest", "email confirmed")
+    end
+
     test "a request whose guest opened the link reads email confirmed; an older one neutral",
          %{conn: conn} do
       {:ok, by_link} = GuestRequests.verify(guest_request())
@@ -354,6 +365,14 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
   end
 
   describe "settings" do
+    test "the per-page select sits in a form, which LiveView needs to send its change",
+         %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+      view |> form("#per-page-form", %{"per_page" => "50"}) |> render_change()
+      assert Settings.get_setting("customer_support_per_page") == "50"
+      {:ok, _} = Settings.update_setting("customer_support_per_page", "20")
+    end
+
     test "a per-page value the page does not offer is not stored", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
 

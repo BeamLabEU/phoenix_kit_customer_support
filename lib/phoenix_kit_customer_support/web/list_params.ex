@@ -35,7 +35,16 @@ defmodule PhoenixKitCustomerSupport.Web.ListParams do
 
   def assigned_to(_), do: nil
 
-  @doc "A search string, or nil. NUL bytes are dropped: PostgreSQL refuses them in text."
-  def search(value) when is_binary(value), do: String.replace(value, <<0>>, "")
+  @doc """
+  A trimmed search string, or nil when blank. NUL bytes are dropped:
+  PostgreSQL refuses them in text.
+  """
+  def search(value) when is_binary(value) do
+    case value |> String.replace(<<0>>, "") |> String.trim() do
+      "" -> nil
+      search -> search
+    end
+  end
+
   def search(_), do: nil
 end

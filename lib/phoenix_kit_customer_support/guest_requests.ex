@@ -247,7 +247,8 @@ defmodule PhoenixKitCustomerSupport.GuestRequests do
 
   @doc """
   Marks the guest's email verified (the link was opened). Idempotent: a
-  verified ticket is returned as is. The first verification announces the
+  verified ticket is returned as is, except that one staff confirmed by hand
+  is recorded as confirmed by its guest. The first verification announces the
   ticket to staff (`Events.broadcast_ticket_created/1`).
   """
   @spec verify(Ticket.t()) :: {:ok, Ticket.t()} | {:error, term()}
@@ -255,26 +256,42 @@ defmodule PhoenixKitCustomerSupport.GuestRequests do
     repo().transaction(fn ->
       current = lock_guest!(ticket)
 
-      if current.guest_verified_at do
-        {current, false}
-      else
-        now = DateTime.utc_now() |> DateTime.truncate(:second)
-        metadata = Map.put(current.metadata || %{}, "guest_confirmed_by", "link")
+      cond do
+        is_nil(current.guest_verified_at) ->
+          now = DateTime.utc_now() |> DateTime.truncate(:second)
+          {confirmed_by_link(current, guest_verified_at: now), :created}
 
-        {current
-         |> Ecto.Changeset.change(guest_verified_at: now, metadata: metadata)
-         |> repo().update!(), true}
+        # Staff confirmed it by hand; now the guest has proved the address.
+        match?(%{"guest_confirmed_by" => "staff"}, current.metadata) ->
+          {confirmed_by_link(current, []), :updated}
+
+        true ->
+          {current, :unchanged}
       end
     end)
     |> case do
-      {:ok, {current, changed?}} ->
+      {:ok, {current, change}} ->
         verified = repo().preload(current, [:user, :assigned_to])
-        if changed?, do: Events.broadcast_ticket_created(verified)
+
+        case change do
+          :created -> Events.broadcast_ticket_created(verified)
+          :updated -> Events.broadcast_ticket_updated(verified)
+          :unchanged -> :ok
+        end
+
         {:ok, verified}
 
       error ->
         error
     end
+  end
+
+  defp confirmed_by_link(ticket, changes) do
+    metadata = Map.put(ticket.metadata || %{}, "guest_confirmed_by", "link")
+
+    ticket
+    |> Ecto.Changeset.change([metadata: metadata] ++ changes)
+    |> repo().update!()
   end
 
   # Carry the identity checked by the link through to the write, even if a

@@ -21,8 +21,8 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   are checked rarely, so nothing is deleted unless an admin switches it on.
 
   The cleanup takes only requests nobody worked on: one that staff
-  assigned, moved out of `open` or wrote a reply or internal note on is
-  kept (it stays in the Unconfirmed view, where staff delete it by hand),
+  assigned, moved out of `open`, attached a file to, or wrote a reply or
+  internal note on is kept (it stays in the Unconfirmed view, where staff delete it by hand),
   so no staff work is lost to a nightly run. It also never deletes a
   request whose emailed link can still be valid: the age used is never
   shorter than `GuestRequests.link_max_age/0`.
@@ -41,6 +41,7 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   alias PhoenixKitCustomerSupport.Events
   alias PhoenixKitCustomerSupport.GuestRequests
   alias PhoenixKitCustomerSupport.Ticket
+  alias PhoenixKitCustomerSupport.TicketAttachment
   alias PhoenixKitCustomerSupport.TicketComment
 
   @cleanup_enabled_key "customer_support_unconfirmed_cleanup_enabled"
@@ -98,7 +99,7 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   @spec count(keyword()) :: non_neg_integer()
   def count(opts \\ []) do
     query()
-    |> maybe_search(Keyword.get(opts, :search))
+    |> PhoenixKitCustomerSupport.search_tickets(Keyword.get(opts, :search))
     |> repo().aggregate(:count)
   end
 
@@ -113,26 +114,13 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
     per_page = Keyword.get(opts, :per_page, 20)
 
     query()
-    |> maybe_search(Keyword.get(opts, :search))
+    |> PhoenixKitCustomerSupport.search_tickets(Keyword.get(opts, :search))
     # The uuid breaks ties (inserted_at has whole seconds), so paging is stable.
     |> order_by([t], desc: t.inserted_at, desc: t.uuid)
     |> limit(^per_page)
     |> offset(^((page - 1) * per_page))
     |> repo().all()
     |> repo().preload([:user, :assigned_to])
-  end
-
-  defp maybe_search(query, search) when search in [nil, ""], do: query
-
-  defp maybe_search(query, search) do
-    pattern = "%#{search}%"
-
-    where(
-      query,
-      [t],
-      ilike(t.title, ^pattern) or ilike(t.description, ^pattern) or
-        ilike(t.guest_email, ^pattern) or ilike(t.guest_name, ^pattern)
-    )
   end
 
   # ── Staff actions ─────────────────────────────────────────────────────
@@ -233,7 +221,7 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
   lifetime if that is longer, so a link that still works never points at a
   deleted request). Confirmed and account tickets are never matched, and
   neither is a request staff worked on (assigned, no longer `open`, or
-  with a reply or internal note). Returns `{:ok, count}`; a non-zero run
+  with an attached file, a reply or an internal note). Returns `{:ok, count}`; a non-zero run
   is logged.
   """
   @spec purge_older_than(integer()) :: {:ok, non_neg_integer()}
@@ -275,7 +263,8 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
       query,
       [t],
       t.status == "open" and is_nil(t.assigned_to_uuid) and
-        not exists(from(c in TicketComment, where: c.ticket_uuid == parent_as(:ticket).uuid))
+        not exists(from(c in TicketComment, where: c.ticket_uuid == parent_as(:ticket).uuid)) and
+        not exists(from(a in TicketAttachment, where: a.ticket_uuid == parent_as(:ticket).uuid))
     )
   end
 

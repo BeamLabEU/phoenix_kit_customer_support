@@ -305,7 +305,7 @@
                   </div>
                   <div class="text-sm">
                     <%= cond do %>
-                      <% @status_filter || @search_query -> %>
+                      <% @status_filter || @assigned_to_filter || @search_query -> %>
                         {cs_gettext("Try adjusting your filters or search query.")}
                       <% @view == "unconfirmed" -> %>
                       <% true -> %>

@@ -189,26 +189,28 @@
               </p>
             </div>
           </label>
+          <%!-- No auto-recovery: the period is saved as it is chosen, and this one
+               decides what gets deleted, so a reconnect must not send it again. --%>
           <form
             :if={@unconfirmed_cleanup_enabled}
             id="unconfirmed-cleanup-days-form"
             phx-change="update_cleanup_days"
+            phx-auto-recover="ignore"
             class="mt-2 ml-14"
           >
             <label class="label" for="unconfirmed-cleanup-days">
               <span class="text-sm">{gettext("Delete unconfirmed requests older than")}</span>
             </label>
-            <label class="select select-sm w-full max-w-xs">
-              <select id="unconfirmed-cleanup-days" name="cleanup_days">
-                <option
-                  :for={days <- PhoenixKitCustomerSupport.UnconfirmedRequests.day_choices()}
-                  value={days}
-                  selected={@unconfirmed_cleanup_days == days}
-                >
-                  {ngettext("%{count} day", "%{count} days", days)}
-                </option>
-              </select>
-            </label>
+            <.select
+              id="unconfirmed-cleanup-days"
+              name="cleanup_days"
+              value={@unconfirmed_cleanup_days}
+              options={
+                for days <- cleanup_day_options(@unconfirmed_cleanup_days),
+                    do: {ngettext("%{count} day", "%{count} days", days), days}
+              }
+              class="select-sm max-w-xs"
+            />
           </form>
         </div>
       </div>

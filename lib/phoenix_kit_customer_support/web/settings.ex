@@ -117,8 +117,8 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
     end
   end
 
-  # Anything else (a crafted event) changes nothing: a stored non-number
-  # would break every later mount of the ticket list.
+  # Anything else (a crafted event) changes nothing: this page stores only
+  # the values it offers.
   def handle_event(event, _params, socket)
       when event in ["update_per_page", "update_cleanup_days"] do
     {:noreply, put_flash(socket, :error, gettext("Failed to update setting"))}
@@ -144,13 +144,15 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
   # entry reads as a `system` change by nobody.
   defp history_opts(socket), do: [actor_uuid: Actor.uuid(socket), source: "settings"]
 
-  # The offered sizes, plus the one in use when it is another (a value set
-  # outside this page): the select has to show what the lists really do.
-  defp per_page_options(current) do
-    [current | Enum.map(@per_page_choices, &String.to_integer/1)]
-    |> Enum.uniq()
-    |> Enum.sort()
-  end
+  defp per_page_options(current),
+    do: with_current(Enum.map(@per_page_choices, &String.to_integer/1), current)
+
+  defp cleanup_day_options(current),
+    do: with_current(UnconfirmedRequests.day_choices(), current)
+
+  # The offered values, plus the one in use when it is another (set outside
+  # this page): a select has to show what is really in effect.
+  defp with_current(choices, current), do: [current | choices] |> Enum.uniq() |> Enum.sort()
 
   # One whole sentence per state, so each translates as a unit.
   defp internal_notes_message(true), do: gettext("Internal notes turned on")

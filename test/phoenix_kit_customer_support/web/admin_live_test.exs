@@ -365,6 +365,29 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
   end
 
   describe "settings" do
+    test "a cleanup period the page does not offer is shown as the current one",
+         %{conn: conn} do
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "45")
+
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+
+      # Showing the first offered period (30) would promise a shorter one than
+      # the cleanup uses.
+      assert has_element?(view, "#unconfirmed-cleanup-days option[value='45'][selected]")
+      # And a reconnecting page must not send what it shows back as a choice.
+      assert has_element?(view, "#unconfirmed-cleanup-days-form[phx-auto-recover='ignore']")
+
+      view
+      |> form("#unconfirmed-cleanup-days-form", %{"cleanup_days" => "180"})
+      |> render_change()
+
+      assert UnconfirmedRequests.cleanup_days() == 180
+
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), false)
+      {:ok, _} = Settings.update_setting(UnconfirmedRequests.cleanup_days_key(), "90")
+    end
+
     test "the per-page select sits in a form, which LiveView needs to send its change",
          %{conn: conn} do
       {:ok, view, _html} = live(conn, "/admin/settings/customer-support")

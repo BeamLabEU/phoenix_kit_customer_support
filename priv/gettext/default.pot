@@ -562,7 +562,7 @@ msgstr ""
 msgid "Delete unconfirmed requests older than"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/settings.html.heex:220
+#: lib/phoenix_kit_customer_support/web/settings.html.heex:222
 #, elixir-autogen, elixir-format
 msgid "The stored period is not a whole number, so the cleanup does not run. Choose a period."
 msgstr ""

@@ -124,6 +124,31 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
     {:noreply, put_flash(socket, :error, gettext("Failed to update setting"))}
   end
 
+  # After a reconnect the browser sends each form back as it held it, with
+  # `shown`, the value the page had put there. Only a different value was chosen
+  # by the person (while disconnected) and goes to the usual handler. An equal
+  # one was merely on screen and may be older than what is stored by now; with no
+  # `shown` (a page opened before this) there is no telling, so nothing is
+  # written either.
+  def handle_event("recover_per_page", %{"per_page" => value, "shown" => shown} = params, socket)
+      when value != shown do
+    handle_event("update_per_page", params, socket)
+  end
+
+  def handle_event(
+        "recover_cleanup_days",
+        %{"cleanup_days" => value, "shown" => shown} = params,
+        socket
+      )
+      when value != shown do
+    handle_event("update_cleanup_days", params, socket)
+  end
+
+  def handle_event(event, _params, socket)
+      when event in ["recover_per_page", "recover_cleanup_days"] do
+    {:noreply, socket}
+  end
+
   defp toggle_boolean_setting(socket, key, assign_key, message) do
     current_value = Map.get(socket.assigns, assign_key)
     new_value = !current_value

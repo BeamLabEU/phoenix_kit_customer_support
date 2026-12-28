@@ -141,12 +141,35 @@ defmodule PhoenixKitCustomerSupport.Web.PerPageSettingTest do
       assert has_element?(view, "select[name='per_page'] option[value='50'][selected]")
     end
 
-    # The choice is saved as it is made, so a reconnecting page has nothing
-    # to send again.
-    test "does not resend the size when the page reconnects", %{conn: conn} do
+    test "carries the size it shows and names its own recovery event", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+      form = "#per-page-form[phx-auto-recover='recover_per_page']"
+
+      assert has_element?(view, "#{form} input[type='hidden'][name='shown'][value='20']")
+    end
+
+    # After a lost connection the browser sends the form back as it held it.
+    test "does not write a size nobody chose again over a newer one", %{conn: conn} do
+      store("50")
+
+      for params <- [%{"shown" => "20", "per_page" => "20"}, %{"per_page" => "20"}] do
+        {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+        render_hook(view, "recover_per_page", params)
+
+        assert Settings.get_setting(@key) == "50"
+        refute has_element?(view, "#flash-info")
+        refute has_element?(view, "#flash-error")
+      end
+    end
+
+    test "saves a size chosen while disconnected", %{conn: conn} do
+      store("20")
       {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
 
-      assert has_element?(view, "#per-page-form[phx-auto-recover='ignore']")
+      render_hook(view, "recover_per_page", %{"shown" => "20", "per_page" => "50"})
+
+      assert Settings.get_setting(@key) == "50"
+      assert has_element?(view, "#flash-info")
     end
   end
 

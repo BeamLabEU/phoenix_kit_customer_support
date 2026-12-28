@@ -2,32 +2,32 @@
   <%!-- Header --%>
   <div class="flex flex-col md:flex-row md:items-center md:justify-between mb-6">
     <div>
-      <h1 class="text-2xl font-bold">{gettext("My Tickets")}</h1>
-      <p class="text-base-content/70 mt-1">{gettext("Track your support requests")}</p>
+      <h1 class="text-2xl font-bold">{cs_gettext("My Tickets")}</h1>
+      <p class="text-base-content/70 mt-1">{cs_gettext("Track your support requests")}</p>
     </div>
     <div class="mt-4 md:mt-0">
       <.link
         navigate={PhoenixKit.Utils.Routes.path("/dashboard/customer-support/tickets/new")}
         class="btn btn-primary"
       >
-        <.icon name="hero-plus" class="h-5 w-5" /> {gettext("New Ticket")}
+        <.icon name="hero-plus" class="h-5 w-5" /> {cs_gettext("New Ticket")}
       </.link>
     </div>
   </div>
 
   <%!-- Status Filter --%>
   <div class="bg-base-200 rounded-lg p-4 mb-6">
-    <form phx-change="filter" class="flex flex-col md:flex-row gap-4 items-center">
+    <form id="my-ticket-filters" phx-change="filter" class="flex flex-col md:flex-row gap-4 items-center">
       <div class="w-full md:w-48">
         <label class="select w-full">
           <select name="filters[status]">
-            <option value="">{gettext("All Statuses")}</option>
-            <option value="open" selected={@status_filter == "open"}>{gettext("Open")}</option>
+            <option value="">{cs_gettext("All Statuses")}</option>
+            <option value="open" selected={@status_filter == "open"}>{cs_gettext("Open")}</option>
             <option value="in_progress" selected={@status_filter == "in_progress"}>
-              {gettext("In Progress")}
+              {cs_gettext("In Progress")}
             </option>
             <option value="resolved" selected={@status_filter == "resolved"}>
-              {gettext("Resolved")}
+              {cs_gettext("Resolved")}
             </option>
             <option value="closed" selected={@status_filter == "closed"}>
               {gettext("Closed")}
@@ -43,7 +43,7 @@
       <% end %>
 
       <div class="flex-1 text-right text-sm text-base-content/70">
-        {ngettext("%{count} ticket", "%{count} tickets", @total_count, count: @total_count)}
+        {cs_ngettext("%{count} ticket", "%{count} tickets", @total_count, count: @total_count)}
       </div>
     </form>
   </div>
@@ -58,19 +58,19 @@
       <%= if Enum.empty?(@tickets) do %>
         <div class="text-center py-12 bg-base-100 rounded-lg shadow">
           <.icon name="hero-ticket" class="h-16 w-16 mx-auto text-base-content/30 mb-4" />
-          <h3 class="text-lg font-medium mb-2">{gettext("No tickets yet")}</h3>
+          <h3 class="text-lg font-medium mb-2">{cs_gettext("No tickets yet")}</h3>
           <p class="text-base-content/70 mb-4">
             <%= if @status_filter do %>
-              {gettext("No tickets with this status. Try a different filter.")}
+              {cs_gettext("No tickets with this status. Try a different filter.")}
             <% else %>
-              {gettext("Create your first ticket to get help from our support team.")}
+              {cs_gettext("Create your first ticket to get help from our support team.")}
             <% end %>
           </p>
           <.link
             navigate={PhoenixKit.Utils.Routes.path("/dashboard/customer-support/tickets/new")}
             class="btn btn-primary"
           >
-            <.icon name="hero-plus" class="h-5 w-5" /> {gettext("New Ticket")}
+            <.icon name="hero-plus" class="h-5 w-5" /> {cs_gettext("New Ticket")}
           </.link>
         </div>
       <% else %>
@@ -94,11 +94,11 @@
               <div class="ml-4 flex-shrink-0">
                 <%= case ticket.status do %>
                   <% "open" -> %>
-                    <span class="badge badge-info">{gettext("Open")}</span>
+                    <span class="badge badge-info">{cs_pgettext("ticket status", "Open")}</span>
                   <% "in_progress" -> %>
-                    <span class="badge badge-warning">{gettext("In Progress")}</span>
+                    <span class="badge badge-warning">{cs_gettext("In Progress")}</span>
                   <% "resolved" -> %>
-                    <span class="badge badge-success">{gettext("Resolved")}</span>
+                    <span class="badge badge-success">{cs_gettext("Resolved")}</span>
                   <% "closed" -> %>
                     <span class="badge">{gettext("Closed")}</span>
                 <% end %>
@@ -112,12 +112,12 @@
               <span class="flex items-center gap-1">
                 <.icon name="hero-chat-bubble-left" class="w-4 h-4" />
                 {ticket.comment_count || 0}
-                {ngettext("comment", "comments", ticket.comment_count || 0)}
+                {cs_ngettext("comment", "comments", ticket.comment_count || 0)}
               </span>
               <%= if ticket.assigned_to do %>
                 <span class="flex items-center gap-1">
                   <.icon name="hero-user" class="w-4 h-4" />
-                  {gettext("Assigned")}
+                  {cs_gettext("Assigned")}
                 </span>
               <% end %>
             </div>
@@ -136,7 +136,7 @@
               {gettext("Previous")}
             </button>
             <span class="text-sm">
-              {gettext("Page %{page} of %{total}", page: @page, total: @total_pages)}
+              {cs_gettext("Page %{page} of %{total}", page: @page, total: @total_pages)}
             </span>
             <button
               phx-click="change_page"

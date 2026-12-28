@@ -37,7 +37,7 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
 
         ticket ->
           # Subscribe to events for this specific ticket
-          Events.subscribe_to_ticket(ticket.uuid)
+          if connected?(socket), do: Events.subscribe_to_ticket(ticket.uuid)
 
           socket =
             socket
@@ -49,7 +49,8 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
               :internal_notes_enabled,
               Settings.get_boolean_setting("customer_support_internal_notes_enabled", true)
             )
-            |> assign(:comment_form, %{"content" => "", "is_internal" => false})
+            |> assign(:comment_draft, "")
+            |> assign(:note_draft, "")
             |> assign(:show_internal_form, false)
             |> assign(:show_media_selector, false)
             |> assign(
@@ -73,6 +74,15 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
   @impl true
   def handle_params(_params, _uri, socket) do
     {:noreply, socket}
+  end
+
+  # The typed text is kept here: a render caused by anything else (another
+  # staff member's change, a status click) would otherwise empty the field.
+  @impl true
+  def handle_event("draft_changed", %{"comment" => %{"content" => content} = params}, socket)
+      when is_binary(content) do
+    draft = if params["is_internal"] == "true", do: :note_draft, else: :comment_draft
+    {:noreply, assign(socket, draft, content)}
   end
 
   @impl true
@@ -107,7 +117,7 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
                else: cs_gettext("Comment added")
              )
            )
-           |> assign(:comment_form, %{"content" => "", "is_internal" => false})
+           |> assign(if(is_internal, do: :note_draft, else: :comment_draft), "")
            |> reload_ticket()
            |> load_comments()}
 
@@ -153,7 +163,12 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
          |> load_status_history()}
 
       {:error, :invalid_transition} ->
-        {:noreply, put_flash(socket, :error, cs_gettext("Invalid status transition"))}
+        # The page was behind: show what the ticket is now.
+        {:noreply,
+         socket
+         |> put_flash(:error, cs_gettext("Invalid status transition"))
+         |> reload_ticket()
+         |> load_status_history()}
 
       {:error, :reopen_not_allowed} ->
         {:noreply, put_flash(socket, :error, cs_gettext("Reopening tickets is not allowed"))}
@@ -324,7 +339,9 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
   @impl true
   def handle_info({:comment_created, _comment, ticket}, socket) do
     if ticket.uuid == socket.assigns.ticket.uuid do
-      {:noreply, load_comments(socket)}
+      # The broadcast ticket carries no preloads: take only the count.
+      current = %{socket.assigns.ticket | comment_count: ticket.comment_count}
+      {:noreply, socket |> assign(:ticket, current) |> load_comments()}
     else
       {:noreply, socket}
     end
@@ -339,6 +356,9 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
       {:noreply, socket}
     end
   end
+
+  # Any other ticket event has nothing to show here.
+  def handle_info(_message, socket), do: {:noreply, socket}
 
   # Private functions
 
@@ -397,11 +417,11 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
   end
 
   defp reload_ticket(socket) do
-    ticket =
-      PhoenixKitCustomerSupport.get_ticket!(socket.assigns.ticket.uuid,
-        preload: [:user, :assigned_to]
-      )
-
-    assign(socket, :ticket, ticket)
+    case PhoenixKitCustomerSupport.get_ticket(socket.assigns.ticket.uuid,
+           preload: [:user, :assigned_to]
+         ) do
+      nil -> ticket_gone(socket)
+      ticket -> assign(socket, :ticket, ticket)
+    end
   end
 end

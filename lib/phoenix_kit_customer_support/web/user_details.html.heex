@@ -22,7 +22,7 @@
                 <span>#{String.slice(@ticket.uuid, 0, 8)}</span>
                 <span>•</span>
                 <span>
-                  {gettext("Created %{date}",
+                  {cs_gettext("Created %{date}",
                     date: Calendar.strftime(@ticket.inserted_at, "%B %d, %Y")
                   )}
                 </span>
@@ -31,13 +31,13 @@
             <div class="flex-shrink-0 ml-4">
               <%= case @ticket.status do %>
                 <% "open" -> %>
-                  <span class="badge badge-info badge-lg h-auto">{gettext("Open")}</span>
+                  <span class="badge badge-info badge-lg h-auto">{cs_pgettext("ticket status", "Open")}</span>
                 <% "in_progress" -> %>
                   <span class="badge badge-warning badge-lg h-auto">
-                    {gettext("In Progress")}
+                    {cs_gettext("In Progress")}
                   </span>
                 <% "resolved" -> %>
-                  <span class="badge badge-success badge-lg h-auto">{gettext("Resolved")}</span>
+                  <span class="badge badge-success badge-lg h-auto">{cs_gettext("Resolved")}</span>
                 <% "closed" -> %>
                   <span class="badge badge-lg h-auto">{gettext("Closed")}</span>
               <% end %>
@@ -55,7 +55,7 @@
           <%= if @attachments_enabled and Enum.any?(@attachments) do %>
             <div class="divider"></div>
             <h3 class="font-semibold mb-3">
-              {gettext("Attachments")} ({length(@attachments)})
+              {cs_gettext("Attachments")} ({length(@attachments)})
             </h3>
             <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
               <%= for attachment <- @attachments do %>
@@ -121,7 +121,7 @@
           <div class="space-y-4 mt-4">
             <%= if Enum.empty?(@comments) do %>
               <div class="text-center py-8 text-base-content/50">
-                {gettext("No comments yet.")}
+                {cs_gettext("No comments yet.")}
               </div>
             <% else %>
               <%= for comment <- @comments do %>
@@ -159,15 +159,16 @@
           >
             <div class="fieldset">
               <label class="label">
-                <span class="fieldset-legend font-medium">{gettext("Add a comment")}</span>
+                <span class="fieldset-legend font-medium">{cs_gettext("Add a comment")}</span>
               </label>
               <textarea
                 name="comment[content]"
                 class="textarea w-full"
                 rows="3"
-                placeholder={gettext("Write your comment here...")}
+                placeholder={cs_gettext("Write your comment here...")}
+                phx-debounce="300"
                 required
-              ></textarea>
+              >{@comment_content}</textarea>
             </div>
 
             <%!-- Comment Attachments Upload --%>
@@ -223,11 +224,11 @@
                   <span>
                     <%= case msg do %>
                       <% :too_large -> %>
-                        {gettext("File is too large")}
+                        {cs_gettext("File is too large")}
                       <% :too_many_files -> %>
                         {gettext("Too many files")}
                       <% :not_accepted -> %>
-                        {gettext("File type not accepted")}
+                        {cs_gettext("File type not accepted")}
                       <% _ -> %>
                         {inspect(msg)}
                     <% end %>
@@ -247,11 +248,11 @@
               <div class="flex items-center gap-2">
                 <label class="btn btn-ghost btn-sm gap-2 cursor-pointer">
                   <.icon name="hero-paper-clip" class="w-4 h-4" />
-                  {gettext("Attach file")}
+                  {cs_gettext("Attach file")}
                   <.live_file_input upload={@uploads.comment_attachments} class="hidden" />
                 </label>
                 <span class="text-xs text-base-content/50">
-                  {gettext("Max 3 files, 10MB each")}
+                  {cs_gettext("Max 3 files, 10MB each")}
                 </span>
               </div>
             <% end %>
@@ -259,7 +260,7 @@
             <div class="flex justify-end">
               <button type="submit" class="btn btn-primary">
                 <.icon name="hero-paper-airplane" class="w-5 h-5" />
-                {gettext("Send Comment")}
+                {cs_gettext("Send Comment")}
               </button>
             </div>
           </form>
@@ -272,7 +273,7 @@
       <%!-- Status Card --%>
       <div class="card bg-base-100 shadow">
         <div class="card-body">
-          <h3 class="font-semibold mb-4">{gettext("Ticket Details")}</h3>
+          <h3 class="font-semibold mb-4">{cs_gettext("Ticket Details")}</h3>
 
           <%!-- Status --%>
           <div class="mb-4">
@@ -280,11 +281,11 @@
             <div class="mt-1">
               <%= case @ticket.status do %>
                 <% "open" -> %>
-                  <span class="badge badge-info">{gettext("Open")}</span>
+                  <span class="badge badge-info">{cs_pgettext("ticket status", "Open")}</span>
                 <% "in_progress" -> %>
-                  <span class="badge badge-warning">{gettext("In Progress")}</span>
+                  <span class="badge badge-warning">{cs_gettext("In Progress")}</span>
                 <% "resolved" -> %>
-                  <span class="badge badge-success">{gettext("Resolved")}</span>
+                  <span class="badge badge-success">{cs_gettext("Resolved")}</span>
                 <% "closed" -> %>
                   <span class="badge">{gettext("Closed")}</span>
               <% end %>
@@ -294,7 +295,7 @@
           <%!-- Assigned To --%>
           <%= if @ticket.assigned_to do %>
             <div class="mb-4">
-              <span class="text-sm text-base-content/70">{gettext("Assigned To")}</span>
+              <span class="text-sm text-base-content/70">{cs_gettext("Assigned To")}</span>
               <div class="mt-1 flex items-center gap-2">
                 <.user_avatar user={@ticket.assigned_to} size="sm" />
                 <span class="text-sm">{@ticket.assigned_to.email}</span>
@@ -302,8 +303,8 @@
             </div>
           <% else %>
             <div class="mb-4">
-              <span class="text-sm text-base-content/70">{gettext("Assigned To")}</span>
-              <div class="mt-1 badge badge-ghost">{gettext("Unassigned")}</div>
+              <span class="text-sm text-base-content/70">{cs_gettext("Assigned To")}</span>
+              <div class="mt-1 badge badge-ghost">{cs_gettext("Unassigned")}</div>
             </div>
           <% end %>
 
@@ -325,25 +326,25 @@
           <%= if @ticket.status == "resolved" do %>
             <div class="alert alert-success">
               <.icon name="hero-check-circle" class="w-5 h-5" />
-              <span>{gettext("This ticket has been resolved.")}</span>
+              <span>{cs_gettext("This ticket has been resolved.")}</span>
             </div>
           <% end %>
 
           <%= if @ticket.status == "closed" do %>
             <div class="alert">
               <.icon name="hero-archive-box" class="w-5 h-5" />
-              <span>{gettext("This ticket has been closed.")}</span>
+              <span>{cs_gettext("This ticket has been closed.")}</span>
             </div>
           <% end %>
         </div>
       </div>
 
       <%!-- Help Card --%>
-      <div class="card bg-base-200">
+      <div :if={Ticket.can_comment?(@ticket)} class="card bg-base-200">
         <div class="card-body">
-          <h3 class="font-semibold mb-2">{gettext("Need more help?")}</h3>
+          <h3 class="font-semibold mb-2">{cs_gettext("Need more help?")}</h3>
           <p class="text-sm text-base-content/70">
-            {gettext("Add a comment above to continue the conversation with our support team.")}
+            {cs_gettext("Add a comment above to continue the conversation with our support team.")}
           </p>
         </div>
       </div>

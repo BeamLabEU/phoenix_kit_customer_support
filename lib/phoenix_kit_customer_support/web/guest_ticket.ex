@@ -53,7 +53,13 @@ defmodule PhoenixKitCustomerSupport.Web.GuestTicket do
     end
   end
 
+  # Kept so a live update of the page does not empty a half-written reply.
   @impl true
+  def handle_event("reply_changed", %{"reply" => %{"content" => content}}, socket)
+      when is_binary(content) do
+    {:noreply, assign(socket, :reply_form, to_form(%{"content" => content}, as: :reply))}
+  end
+
   def handle_event("reply", %{"reply" => params}, socket) do
     case socket.assigns.ticket do
       %Ticket{} = ticket ->
@@ -195,10 +201,11 @@ defmodule PhoenixKitCustomerSupport.Web.GuestTicket do
             :if={Ticket.can_comment?(@ticket)}
             for={@reply_form}
             id="guest-reply-form"
+            phx-change="reply_changed"
             phx-submit="reply"
             class="space-y-3"
           >
-            <.textarea field={@reply_form[:content]} label={gettext("Your reply")} rows="4" />
+            <.textarea field={@reply_form[:content]} label={gettext("Your reply")} rows="4" phx-debounce="300" />
             <div aria-hidden="true" class="sr-only">
               <input type="text" name={"reply[#{@honeypot}]"} value="" tabindex="-1" autocomplete="off" />
             </div>

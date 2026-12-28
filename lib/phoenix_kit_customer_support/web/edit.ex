@@ -29,7 +29,7 @@ defmodule PhoenixKitCustomerSupport.Web.Edit do
     else
       {:ok,
        socket
-       |> put_flash(:error, "Tickets module is not enabled")
+       |> put_flash(:error, cs_gettext("Customer support is not enabled"))
        |> push_navigate(to: Routes.path("/admin"))}
     end
   end
@@ -38,14 +38,14 @@ defmodule PhoenixKitCustomerSupport.Web.Edit do
     case PhoenixKitCustomerSupport.get_ticket(id, preload: [:user, :assigned_to]) do
       nil ->
         socket
-        |> put_flash(:error, "Ticket not found")
+        |> put_flash(:error, cs_gettext("Ticket not found"))
         |> push_navigate(to: Routes.path("/admin/customer-support/tickets"))
 
       ticket ->
         changeset = Ticket.changeset(ticket, %{})
 
         socket
-        |> assign(:page_title, "Edit Ticket")
+        |> assign(:page_title, cs_gettext("Edit Ticket"))
         |> assign(:ticket, ticket)
         |> assign(:changeset, changeset)
         |> assign(:form, to_form(changeset))
@@ -88,20 +88,28 @@ defmodule PhoenixKitCustomerSupport.Web.Edit do
       {:ok, updated} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Ticket updated successfully")
+         |> put_flash(:info, cs_gettext("Ticket updated successfully"))
          |> push_navigate(to: Routes.path("/admin/customer-support/tickets/#{updated.uuid}"))}
 
       {:error, %Ecto.Changeset{} = changeset} ->
-        {:noreply, assign(socket, :form, to_form(changeset))}
+        {:noreply, assign(socket, :form, to_form(keep_submitted(changeset, params)))}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Something went wrong. Please try again.")}
+        {:noreply,
+         put_flash(socket, :error, cs_gettext("Something went wrong. Please try again."))}
     end
   rescue
     e ->
       require Logger
       Logger.error("Ticket save failed: #{Exception.message(e)}")
-      {:noreply, put_flash(socket, :error, "Something went wrong. Please try again.")}
+      {:noreply, put_flash(socket, :error, cs_gettext("Something went wrong. Please try again."))}
+  end
+
+  # The refused changeset holds only the part of the form it was built from;
+  # the fields show the rest as submitted, not as stored.
+  defp keep_submitted(changeset, params) do
+    submitted = Map.take(params, ["title", "description", "assigned_to_uuid"])
+    %{changeset | params: Map.merge(changeset.params || %{}, submitted)}
   end
 
   # The current assignee is always an option: someone the staff query misses

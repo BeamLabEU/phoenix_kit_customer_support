@@ -4,22 +4,22 @@
   <div class="card bg-base-100 shadow">
     <div class="card-body">
       <h1 class="card-title text-2xl mb-6">
-        Edit Ticket
+        {cs_gettext("Edit Ticket")}
       </h1>
 
-      <.form for={@form} phx-change="validate" phx-submit="save" class="space-y-6">
+      <.form for={@form} id="edit-ticket-form" phx-change="validate" phx-submit="save" class="space-y-6">
         <%!-- Title --%>
         <div class="fieldset">
           <label class="label">
-            <span class="fieldset-legend font-medium">Title</span>
-            <span class="fieldset-label text-error">Required</span>
+            <span class="fieldset-legend font-medium">{gettext("Title")}</span>
+            <span class="fieldset-label text-error">{gettext("Required")}</span>
           </label>
           <input
             type="text"
             name="ticket[title]"
             value={@form[:title].value}
             class={"input w-full #{if @form[:title].errors != [], do: "input-error"}"}
-            placeholder="Brief description of the issue"
+            placeholder={cs_gettext("Brief description of the issue")}
             required
           />
           <%= if @form[:title].errors != [] do %>
@@ -34,13 +34,13 @@
         <%!-- Description --%>
         <div class="fieldset">
           <label class="label">
-            <span class="fieldset-legend font-medium">Description</span>
-            <span class="fieldset-label text-error">Required</span>
+            <span class="fieldset-legend font-medium">{gettext("Description")}</span>
+            <span class="fieldset-label text-error">{gettext("Required")}</span>
           </label>
           <textarea
             name="ticket[description]"
             class={"textarea w-full h-40 #{if @form[:description].errors != [], do: "textarea-error"}"}
-            placeholder="Describe the issue in detail..."
+            placeholder={cs_gettext("Describe the issue in detail...")}
             required
           >{@form[:description].value}</textarea>
           <%= if @form[:description].errors != [] do %>
@@ -56,11 +56,11 @@
         <%= if @action == :edit do %>
           <div class="fieldset">
             <label class="label">
-              <span class="fieldset-legend font-medium">Assigned To</span>
+              <span class="fieldset-legend font-medium">{cs_gettext("Assigned To")}</span>
             </label>
             <label class="select w-full">
               <select name="ticket[assigned_to_uuid]">
-                <option value="">Unassigned</option>
+                <option value="">{cs_gettext("Unassigned")}</option>
                 <%= for user <- @staff_users do %>
                   <option
                     value={user.uuid}
@@ -71,6 +71,9 @@
                 <% end %>
               </select>
             </label>
+            <p :if={@form[:assigned_to_uuid].errors != []} class="text-error text-sm mt-1">
+              {Enum.map_join(@form[:assigned_to_uuid].errors, ", ", &translate_error/1)}
+            </p>
           </div>
 
           <p class="text-sm text-base-content/60">
@@ -86,10 +89,10 @@
             navigate={PhoenixKit.Utils.Routes.path("/admin/customer-support/tickets")}
             class="btn btn-ghost"
           >
-            Cancel
+            {gettext("Cancel")}
           </.link>
           <button type="submit" class="btn btn-primary">
-            Save Changes
+            {gettext("Save Changes")}
           </button>
         </div>
       </.form>

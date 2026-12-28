@@ -7,6 +7,8 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
   """
   use PhoenixKitWeb, :live_view
 
+  import PhoenixKitCustomerSupport.Web.ModuleGettext
+
   alias PhoenixKit.Utils.Routes
   alias PhoenixKitCustomerSupport
   alias PhoenixKitCustomerSupport.Events
@@ -18,11 +20,11 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
       current_user = socket.assigns[:phoenix_kit_current_user]
 
       # Subscribe to user's ticket events for real-time updates
-      Events.subscribe_to_user_tickets(current_user.uuid)
+      if connected?(socket), do: Events.subscribe_to_user_tickets(current_user.uuid)
 
       socket =
         socket
-        |> assign(:page_title, gettext("My Tickets"))
+        |> assign(:page_title, cs_gettext("My Tickets"))
         |> assign(:current_user, current_user)
         |> assign(:tickets, [])
         |> assign(:total_count, 0)
@@ -34,7 +36,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
     else
       {:ok,
        socket
-       |> put_flash(:error, gettext("Tickets module is not enabled"))
+       |> put_flash(:error, cs_gettext("Tickets module is not enabled"))
        |> push_navigate(to: Routes.path("/dashboard"))}
     end
   end
@@ -148,25 +150,19 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
       else: params
   end
 
+  # A change that can add, drop or move rows, or change the count, reloads the
+  # page of rows.
   @impl true
-  def handle_info({:ticket_created, ticket}, socket) do
-    # Only add if it belongs to current user and matches filters
-    current_user_uuid = socket.assigns.current_user.uuid
+  def handle_info({event, _ticket}, socket) when event in [:ticket_created, :ticket_deleted],
+    do: {:noreply, load_user_tickets(socket)}
 
-    if ticket.user_uuid == current_user_uuid && ticket_matches_filters?(ticket, socket) do
-      tickets = [ticket | socket.assigns.tickets]
-      total_count = socket.assigns.total_count + 1
+  def handle_info({event, _ticket, _old, _new}, socket)
+      when event in [:ticket_status_changed, :ticket_assigned],
+      do: {:noreply, load_user_tickets(socket)}
 
-      {:noreply,
-       socket
-       |> assign(:tickets, tickets)
-       |> assign(:total_count, total_count)}
-    else
-      {:noreply, socket}
-    end
-  end
+  def handle_info({:tickets_bulk_updated, _tickets, _changes}, socket),
+    do: {:noreply, load_user_tickets(socket)}
 
-  @impl true
   def handle_info({:ticket_updated, ticket}, socket) do
     # Update ticket in list if present
     tickets =
@@ -176,36 +172,6 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
 
     {:noreply, assign(socket, :tickets, tickets)}
   end
-
-  @impl true
-  def handle_info({:ticket_status_changed, ticket, _old_status, _new_status}, socket) do
-    # Update ticket status in list
-    tickets =
-      Enum.map(socket.assigns.tickets, fn t ->
-        if t.uuid == ticket.uuid, do: ticket, else: t
-      end)
-
-    {:noreply, assign(socket, :tickets, tickets)}
-  end
-
-  @impl true
-  def handle_info({:ticket_assigned, ticket, _old_assignee, _new_assignee}, socket) do
-    # Update ticket in list
-    tickets =
-      Enum.map(socket.assigns.tickets, fn t ->
-        if t.uuid == ticket.uuid, do: ticket, else: t
-      end)
-
-    {:noreply, assign(socket, :tickets, tickets)}
-  end
-
-  @impl true
-  def handle_info({:tickets_bulk_updated, _tickets, _changes}, socket) do
-    # Reload tickets on bulk update
-    {:noreply, load_user_tickets(socket)}
-  end
-
-  def handle_info({:ticket_deleted, _ticket}, socket), do: {:noreply, load_user_tickets(socket)}
 
   # A public comment on one of this customer's tickets: only its count shows
   # in the list. The broadcast ticket carries no preloads, so the row is
@@ -225,13 +191,4 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
 
   # Anything else sent to the customer's topic has nothing to show here.
   def handle_info(_message, socket), do: {:noreply, socket}
-
-  defp ticket_matches_filters?(ticket, socket) do
-    status_filter = socket.assigns.status_filter
-
-    case status_filter do
-      nil -> true
-      status -> ticket.status == status
-    end
-  end
 end

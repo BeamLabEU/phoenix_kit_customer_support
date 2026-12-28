@@ -2,6 +2,8 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
   # Settings are global: not async.
   use PhoenixKitCustomerSupport.DataCase, async: false
 
+  import PhoenixKitCustomerSupport.Test.FileFixture
+
   alias PhoenixKit.Settings
   alias PhoenixKitCustomerSupport.GuestRequests
   alias PhoenixKitCustomerSupport.Ticket
@@ -248,6 +250,13 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
       in_progress = guest_request(400)
       noted = guest_request(400)
       replied = guest_request(400)
+      with_file = guest_request(400)
+
+      {:ok, _} =
+        PhoenixKitCustomerSupport.add_attachment_to_ticket(
+          with_file.uuid,
+          file_fixture(staff).uuid
+        )
 
       Repo.update_all(from(t in Ticket, where: t.uuid == ^assigned.uuid),
         set: [assigned_to_uuid: staff.uuid]
@@ -270,6 +279,7 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
       assert exists?(in_progress)
       assert exists?(noted)
       assert exists?(replied)
+      assert exists?(with_file)
     end
 
     test "never deletes a request whose emailed link can still be valid" do

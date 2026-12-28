@@ -36,7 +36,7 @@ defmodule PhoenixKitCustomerSupport.Web.New do
 
       socket =
         socket
-        |> assign(:page_title, gettext("New Ticket"))
+        |> assign(:page_title, cs_gettext("New Ticket"))
         |> assign(:current_user, current_user)
         |> assign(:ticket, ticket)
         |> assign(:form, to_form(changeset))
@@ -50,7 +50,7 @@ defmodule PhoenixKitCustomerSupport.Web.New do
     else
       {:ok,
        socket
-       |> put_flash(:error, gettext("Tickets module is not enabled"))
+       |> put_flash(:error, cs_gettext("Tickets module is not enabled"))
        |> push_navigate(to: Routes.path("/admin"))}
     end
   end
@@ -99,7 +99,7 @@ defmodule PhoenixKitCustomerSupport.Web.New do
           socket,
           :upload_errors,
           socket.assigns.upload_errors ++
-            [gettext("Failed to store \"%{name}\". Please try again.", name: name)]
+            [cs_gettext("Failed to store \"%{name}\". Please try again.", name: name)]
         )
     end
   end
@@ -150,7 +150,7 @@ defmodule PhoenixKitCustomerSupport.Web.New do
 
           {:noreply,
            socket
-           |> put_flash(:info, gettext("Ticket created successfully"))
+           |> put_flash(:info, cs_gettext("Ticket created successfully"))
            |> push_navigate(to: Routes.path("/admin/customer-support/tickets/#{ticket.uuid}"))}
 
         {:error, %Ecto.Changeset{} = changeset} ->
@@ -159,7 +159,9 @@ defmodule PhoenixKitCustomerSupport.Web.New do
     rescue
       e ->
         Logger.error("Ticket save failed: #{Exception.message(e)}")
-        {:noreply, put_flash(socket, :error, gettext("Something went wrong. Please try again."))}
+
+        {:noreply,
+         put_flash(socket, :error, cs_gettext("Something went wrong. Please try again."))}
     end
   end
 

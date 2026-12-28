@@ -43,7 +43,7 @@ defmodule PhoenixKitCustomerSupport.Web.List do
       current_user = socket.assigns[:phoenix_kit_current_user]
 
       # Subscribe to ticket events for real-time updates
-      Events.subscribe_to_all()
+      if connected?(socket), do: Events.subscribe_to_all()
 
       socket =
         socket
@@ -169,39 +169,34 @@ defmodule PhoenixKitCustomerSupport.Web.List do
     end
   end
 
+  # A change that can add, drop or move rows, or change the counts, reloads
+  # the page of rows: patching the row in place would leave it under a filter
+  # it no longer matches and the counters stale.
   @impl true
-  def handle_info({:ticket_created, ticket}, socket) do
-    # Prepend new ticket to list if it matches current filters
-    socket =
-      cond do
-        # A request that was unconfirmed a moment ago (its guest opened the
-        # link, or another staff member confirmed it) leaves this view.
-        unconfirmed_view?(socket) ->
-          refresh_lists(socket)
+  def handle_info({event, _ticket}, socket) when event in [:ticket_created, :ticket_deleted],
+    do: {:noreply, refresh_lists(socket)}
 
-        ticket_matches_filters?(ticket, socket) and
-            not Enum.any?(socket.assigns.tickets, &(&1.uuid == ticket.uuid)) ->
-          tickets = [ticket | socket.assigns.tickets]
-          total_count = socket.assigns.total_count + 1
+  def handle_info({event, _ticket, _old, _new}, socket)
+      when event in [:ticket_status_changed, :ticket_assigned],
+      do: {:noreply, refresh_lists(socket)}
 
-          socket
-          |> assign(:tickets, tickets)
-          |> assign(:total_count, total_count)
-          |> assign(:stats, PhoenixKitCustomerSupport.get_stats())
-          |> assign(:unconfirmed_count, UnconfirmedRequests.count())
+  def handle_info({:tickets_bulk_updated, _tickets, _changes}, socket),
+    do: {:noreply, refresh_lists(socket)}
 
-        true ->
-          # Just update stats if ticket doesn't match current filters
-          socket
-          |> assign(:stats, PhoenixKitCustomerSupport.get_stats())
-          |> assign(:unconfirmed_count, UnconfirmedRequests.count())
-      end
+  def handle_info({:ticket_updated, ticket}, socket) do
+    # In the unconfirmed view an update may take the row out of it (moved to
+    # an account): reload. Elsewhere only the row's own text changes.
+    if unconfirmed_view?(socket) do
+      {:noreply, refresh_lists(socket)}
+    else
+      tickets =
+        Enum.map(socket.assigns.tickets, fn t ->
+          if t.uuid == ticket.uuid, do: ticket, else: t
+        end)
 
-    {:noreply, socket}
+      {:noreply, assign(socket, :tickets, tickets)}
+    end
   end
-
-  # An unconfirmed request deleted by another staff member.
-  def handle_info({:ticket_deleted, _ticket}, socket), do: {:noreply, refresh_lists(socket)}
 
   # A guest filed a request or the cleanup ran: only the unconfirmed view
   # and its count are affected.
@@ -211,71 +206,8 @@ defmodule PhoenixKitCustomerSupport.Web.List do
       else: {:noreply, assign(socket, :unconfirmed_count, UnconfirmedRequests.count())}
   end
 
-  # In the unconfirmed view any change may take a row out of it (moved to an
-  # account, confirmed elsewhere): reload rather than patch the row.
-  def handle_info({event, _ticket}, %{assigns: %{view: "unconfirmed"}} = socket)
-      when event in [:ticket_updated] do
-    {:noreply, refresh_lists(socket)}
-  end
-
-  def handle_info({event, _ticket, _old, _new}, %{assigns: %{view: "unconfirmed"}} = socket)
-      when event in [:ticket_status_changed, :ticket_assigned] do
-    {:noreply, refresh_lists(socket)}
-  end
-
-  @impl true
-  def handle_info({:ticket_updated, ticket}, socket) do
-    # Update ticket in list if present
-    tickets =
-      Enum.map(socket.assigns.tickets, fn t ->
-        if t.uuid == ticket.uuid, do: ticket, else: t
-      end)
-
-    {:noreply, assign(socket, :tickets, tickets)}
-  end
-
-  @impl true
-  def handle_info({:ticket_status_changed, ticket, _old_status, _new_status}, socket) do
-    # Update ticket and stats
-    tickets =
-      Enum.map(socket.assigns.tickets, fn t ->
-        if t.uuid == ticket.uuid, do: ticket, else: t
-      end)
-
-    socket =
-      socket
-      |> assign(:tickets, tickets)
-      |> assign(:stats, PhoenixKitCustomerSupport.get_stats())
-
-    {:noreply, socket}
-  end
-
-  @impl true
-  def handle_info({:ticket_assigned, ticket, _old_assignee, _new_assignee}, socket) do
-    # Update ticket in list
-    tickets =
-      Enum.map(socket.assigns.tickets, fn t ->
-        if t.uuid == ticket.uuid, do: ticket, else: t
-      end)
-
-    {:noreply, assign(socket, :tickets, tickets)}
-  end
-
-  @impl true
-  def handle_info({:tickets_bulk_updated, _tickets, _changes}, socket) do
-    # Reload tickets and stats on bulk update
-    socket =
-      socket
-      |> load_tickets()
-      |> assign(:stats, PhoenixKitCustomerSupport.get_stats())
-
-    {:noreply, socket}
-  end
-
-  # Comments have no fields displayed in the staff list.
-  def handle_info({event, _comment, _ticket}, socket)
-      when event in [:comment_created, :internal_note_created],
-      do: {:noreply, socket}
+  # Anything else (comments have no fields displayed in the staff list).
+  def handle_info(_message, socket), do: {:noreply, socket}
 
   # Private functions
 
@@ -408,34 +340,5 @@ defmodule PhoenixKitCustomerSupport.Web.List do
     |> load_tickets()
     |> assign(:stats, PhoenixKitCustomerSupport.get_stats())
     |> assign(:unconfirmed_count, UnconfirmedRequests.count())
-  end
-
-  defp ticket_matches_filters?(ticket, socket) do
-    status_filter = socket.assigns.status_filter
-    assigned_to_filter = socket.assigns.assigned_to_filter
-    search_query = socket.assigns.search_query
-
-    matches_status?(ticket, status_filter) and
-      matches_assigned?(ticket, assigned_to_filter) and
-      matches_search?(ticket, search_query)
-  end
-
-  defp matches_status?(_ticket, nil), do: true
-  defp matches_status?(ticket, status), do: ticket.status == status
-
-  defp matches_assigned?(_ticket, nil), do: true
-  defp matches_assigned?(ticket, "unassigned"), do: is_nil(ticket.assigned_to_uuid)
-
-  defp matches_assigned?(ticket, handler_uuid),
-    do: to_string(ticket.assigned_to_uuid) == handler_uuid
-
-  defp matches_search?(_ticket, nil), do: true
-  defp matches_search?(_ticket, ""), do: true
-
-  defp matches_search?(ticket, query) do
-    query = String.downcase(query)
-
-    String.contains?(String.downcase(ticket.title || ""), query) or
-      String.contains?(String.downcase(ticket.description || ""), query)
   end
 end

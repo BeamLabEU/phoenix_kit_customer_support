@@ -20,7 +20,9 @@ msgstr ""
 msgid "Tickets"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support.ex
+#: lib/phoenix_kit_customer_support/web/user_list.ex:28
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:5
+#, elixir-autogen
 msgid "My Tickets"
 msgstr ""
 
@@ -50,34 +52,41 @@ msgstr ""
 #: lib/phoenix_kit_customer_support.ex:172
 #: lib/phoenix_kit_customer_support/web/list.html.heex:37
 #: lib/phoenix_kit_customer_support/web/list.html.heex:178
-#: lib/phoenix_kit_customer_support/web/list.html.heex:209
-#: lib/phoenix_kit_customer_support/web/list.html.heex:351
 #: lib/phoenix_kit_customer_support/web/settings.html.heex:22
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:25
 #, elixir-autogen, elixir-format
 msgid "Open"
 msgstr ""
 
 #: lib/phoenix_kit_customer_support.ex:173
-#: lib/phoenix_kit_customer_support/web/details.ex:353
-#: lib/phoenix_kit_customer_support/web/details.html.heex:320
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:139
+#: lib/phoenix_kit_customer_support/web/details.ex:373
+#: lib/phoenix_kit_customer_support/web/details.html.heex:322
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:145
 #: lib/phoenix_kit_customer_support/web/list.html.heex:50
 #: lib/phoenix_kit_customer_support/web/list.html.heex:180
-#: lib/phoenix_kit_customer_support/web/list.html.heex:212
-#: lib/phoenix_kit_customer_support/web/list.html.heex:354
+#: lib/phoenix_kit_customer_support/web/list.html.heex:214
+#: lib/phoenix_kit_customer_support/web/list.html.heex:358
 #: lib/phoenix_kit_customer_support/web/settings.html.heex:26
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:37
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:286
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:27
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:99
 #, elixir-autogen, elixir-format
 msgid "In Progress"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:354
-#: lib/phoenix_kit_customer_support/web/details.html.heex:324
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:140
+#: lib/phoenix_kit_customer_support/web/details.ex:374
+#: lib/phoenix_kit_customer_support/web/details.html.heex:326
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:146
 #: lib/phoenix_kit_customer_support/web/list.html.heex:63
 #: lib/phoenix_kit_customer_support/web/list.html.heex:183
-#: lib/phoenix_kit_customer_support/web/list.html.heex:216
-#: lib/phoenix_kit_customer_support/web/list.html.heex:358
+#: lib/phoenix_kit_customer_support/web/list.html.heex:218
+#: lib/phoenix_kit_customer_support/web/list.html.heex:362
 #: lib/phoenix_kit_customer_support/web/settings.html.heex:30
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:40
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:288
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:30
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:101
 #, elixir-autogen, elixir-format
 msgid "Resolved"
 msgstr ""
@@ -107,7 +116,10 @@ msgstr ""
 msgid "Allow staff-only notes that are hidden from customers"
 msgstr ""
 
+#: lib/phoenix_kit_customer_support/web/new.html.heex:70
 #: lib/phoenix_kit_customer_support/web/settings.html.heex:101
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:58
+#: lib/phoenix_kit_customer_support/web/user_new.html.heex:53
 #, elixir-autogen, elixir-format
 msgid "Attachments"
 msgstr ""
@@ -132,8 +144,8 @@ msgstr ""
 msgid "Allow resolved or closed tickets to be reopened"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:355
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:141
+#: lib/phoenix_kit_customer_support/web/details.ex:375
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:147
 #, elixir-autogen, elixir-format
 msgid "Closed"
 msgstr ""
@@ -149,7 +161,7 @@ msgstr ""
 msgid "Email me my links"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:164
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:170
 #, elixir-autogen, elixir-format
 msgid "Get a fresh link by email"
 msgstr ""
@@ -220,12 +232,12 @@ msgstr ""
 msgid "New reply to your support request: %{title}"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:71
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:77
 #, elixir-autogen, elixir-format
 msgid "Please write a reply first."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:206
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:213
 #, elixir-autogen, elixir-format
 msgid "Send reply"
 msgstr ""
@@ -236,7 +248,7 @@ msgid "Send request"
 msgstr ""
 
 #: lib/phoenix_kit_customer_support/web/guest_new.ex:157
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:205
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:212
 #, elixir-autogen, elixir-format
 msgid "Sending…"
 msgstr ""
@@ -248,12 +260,12 @@ msgstr ""
 
 #: lib/phoenix_kit_customer_support/web/guest_new.ex:86
 #: lib/phoenix_kit_customer_support/web/guest_new.ex:116
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:157
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:163
 #, elixir-autogen, elixir-format
 msgid "Support requests without an account are not available."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:136
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:142
 #, elixir-autogen, elixir-format
 msgid "Support team"
 msgstr ""
@@ -275,18 +287,18 @@ msgstr[1] ""
 msgid "There is a new reply to your request. Read it and answer here:"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:159
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:165
 #, elixir-autogen, elixir-format
 msgid "This link has expired."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:161
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:167
 #, elixir-autogen, elixir-format
 msgid "This link is invalid."
 msgstr ""
 
 #: lib/phoenix_kit_customer_support/web/guest_new.ex:88
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:211
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:218
 #, elixir-autogen, elixir-format
 msgid "This request is closed and no longer takes replies."
 msgstr ""
@@ -318,7 +330,7 @@ msgstr ""
 msgid "Your name"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:201
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:208
 #, elixir-autogen, elixir-format
 msgid "Your reply"
 msgstr ""
@@ -361,13 +373,14 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: lib/phoenix_kit_customer_support/web/list.html.heex:156
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:46
 #, elixir-autogen, elixir-format
 msgid "%{count} ticket"
 msgid_plural "%{count} tickets"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:201
+#: lib/phoenix_kit_customer_support/web/details.html.heex:202
 #, elixir-autogen, elixir-format
 msgid "Add Comment"
 msgstr ""
@@ -377,7 +390,7 @@ msgstr ""
 msgid "Add Files"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:293
+#: lib/phoenix_kit_customer_support/web/details.html.heex:295
 #, elixir-autogen, elixir-format
 msgid "Add Internal Note"
 msgstr ""
@@ -388,6 +401,7 @@ msgid "All Assigned"
 msgstr ""
 
 #: lib/phoenix_kit_customer_support/web/list.html.heex:177
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:24
 #, elixir-autogen, elixir-format
 msgid "All Statuses"
 msgstr ""
@@ -407,23 +421,27 @@ msgstr ""
 msgid "Are you sure you want to delete this comment?"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:256
+#: lib/phoenix_kit_customer_support/web/details.html.heex:257
 #, elixir-autogen, elixir-format
 msgid "Are you sure you want to delete this note?"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:436
+#: lib/phoenix_kit_customer_support/web/details.html.heex:438
 #, elixir-autogen, elixir-format
 msgid "Assign to me"
 msgstr ""
 
 #: lib/phoenix_kit_customer_support/web/list.html.heex:142
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:120
 #, elixir-autogen, elixir-format
 msgid "Assigned"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:428
-#: lib/phoenix_kit_customer_support/web/list.html.heex:281
+#: lib/phoenix_kit_customer_support/web/details.html.heex:430
+#: lib/phoenix_kit_customer_support/web/edit.html.heex:59
+#: lib/phoenix_kit_customer_support/web/list.html.heex:283
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:298
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:306
 #, elixir-autogen, elixir-format
 msgid "Assigned To"
 msgstr ""
@@ -468,12 +486,12 @@ msgstr ""
 msgid "Cleanup period updated"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:374
+#: lib/phoenix_kit_customer_support/web/details.html.heex:376
 #, elixir-autogen, elixir-format
 msgid "Close Ticket"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:461
+#: lib/phoenix_kit_customer_support/web/details.html.heex:463
 #, elixir-autogen, elixir-format
 msgid "Closed At"
 msgstr ""
@@ -483,36 +501,38 @@ msgstr ""
 msgid "Comments (%{count})"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:255
-#: lib/phoenix_kit_customer_support/web/list.html.heex:403
-#: lib/phoenix_kit_customer_support/web/list.html.heex:404
+#: lib/phoenix_kit_customer_support/web/list.html.heex:257
+#: lib/phoenix_kit_customer_support/web/list.html.heex:407
+#: lib/phoenix_kit_customer_support/web/list.html.heex:408
 #, elixir-autogen, elixir-format
 msgid "Confirm request"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:310
+#: lib/phoenix_kit_customer_support/web/list.html.heex:312
 #, elixir-autogen, elixir-format
 msgid "Create your first ticket to get started."
 msgstr ""
 
 #: lib/phoenix_kit_customer_support/web/details.html.heex:17
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:25
 #, elixir-autogen, elixir-format
 msgid "Created %{date}"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:311
+#: lib/phoenix_kit_customer_support/web/details.html.heex:313
 #, elixir-autogen, elixir-format
 msgid "Current Status"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:405
+#: lib/phoenix_kit_customer_support/web/details.html.heex:407
 #: lib/phoenix_kit_customer_support/web/list.html.heex:137
-#: lib/phoenix_kit_customer_support/web/list.html.heex:278
+#: lib/phoenix_kit_customer_support/web/list.html.heex:280
 #, elixir-autogen, elixir-format
 msgid "Customer"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:68
+#: lib/phoenix_kit_customer_support/web/details.ex:69
+#: lib/phoenix_kit_customer_support/web/edit.ex:32
 #: lib/phoenix_kit_customer_support/web/list.ex:66
 #, elixir-autogen, elixir-format
 msgid "Customer support is not enabled"
@@ -523,16 +543,16 @@ msgstr ""
 msgid "Delete old unconfirmed requests automatically"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:264
-#: lib/phoenix_kit_customer_support/web/list.html.heex:415
-#: lib/phoenix_kit_customer_support/web/list.html.heex:416
-#: lib/phoenix_kit_customer_support/web/list.html.heex:418
+#: lib/phoenix_kit_customer_support/web/list.html.heex:266
+#: lib/phoenix_kit_customer_support/web/list.html.heex:419
+#: lib/phoenix_kit_customer_support/web/list.html.heex:420
+#: lib/phoenix_kit_customer_support/web/list.html.heex:422
 #, elixir-autogen, elixir-format
 msgid "Delete request"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:263
-#: lib/phoenix_kit_customer_support/web/list.html.heex:417
+#: lib/phoenix_kit_customer_support/web/list.html.heex:265
+#: lib/phoenix_kit_customer_support/web/list.html.heex:421
 #, elixir-autogen, elixir-format
 msgid "Delete this unconfirmed request? This cannot be undone."
 msgstr ""
@@ -542,7 +562,7 @@ msgstr ""
 msgid "Delete unconfirmed requests older than"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:387
+#: lib/phoenix_kit_customer_support/web/list.html.heex:391
 #, elixir-autogen, elixir-format
 msgid "Edit ticket"
 msgstr ""
@@ -555,7 +575,7 @@ msgstr ""
 msgid "Failed to update setting"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:228
+#: lib/phoenix_kit_customer_support/web/details.html.heex:229
 #, elixir-autogen, elixir-format
 msgid "Internal Notes (%{count})"
 msgstr ""
@@ -575,13 +595,17 @@ msgstr ""
 msgid "Manage customer support requests"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:347
-#: lib/phoenix_kit_customer_support/web/details.html.heex:357
+#: lib/phoenix_kit_customer_support/web/details.html.heex:349
+#: lib/phoenix_kit_customer_support/web/details.html.heex:359
 #, elixir-autogen, elixir-format
 msgid "Mark Resolved"
 msgstr ""
 
 #: lib/phoenix_kit_customer_support/web/list.html.heex:12
+#: lib/phoenix_kit_customer_support/web/new.ex:39
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:13
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:73
+#: lib/phoenix_kit_customer_support/web/user_new.ex:35
 #, elixir-autogen, elixir-format
 msgid "New Ticket"
 msgstr ""
@@ -601,17 +625,17 @@ msgstr ""
 msgid "No further action"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:237
+#: lib/phoenix_kit_customer_support/web/details.html.heex:238
 #, elixir-autogen, elixir-format
 msgid "No internal notes yet."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:302
+#: lib/phoenix_kit_customer_support/web/list.html.heex:304
 #, elixir-autogen, elixir-format
 msgid "No tickets found"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:301
+#: lib/phoenix_kit_customer_support/web/list.html.heex:303
 #, elixir-autogen, elixir-format
 msgid "No unconfirmed requests"
 msgstr ""
@@ -626,12 +650,12 @@ msgstr ""
 msgid "Remove this attachment?"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:381
+#: lib/phoenix_kit_customer_support/web/details.html.heex:383
 #, elixir-autogen, elixir-format
 msgid "Reopen"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:391
+#: lib/phoenix_kit_customer_support/web/details.html.heex:393
 #, elixir-autogen, elixir-format
 msgid "Reopen Ticket"
 msgstr ""
@@ -671,12 +695,12 @@ msgstr ""
 msgid "Requests without an account whose sender has not opened the confirmation link yet. They stay out of the ticket list and counts until confirmed. Confirm one to move it into the ticket list, or delete it."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:452
+#: lib/phoenix_kit_customer_support/web/details.html.heex:454
 #, elixir-autogen, elixir-format
 msgid "Resolved At"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:364
+#: lib/phoenix_kit_customer_support/web/details.html.heex:366
 #, elixir-autogen, elixir-format
 msgid "Return to Open"
 msgstr ""
@@ -686,7 +710,7 @@ msgstr ""
 msgid "Search tickets..."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:436
+#: lib/phoenix_kit_customer_support/web/list.html.heex:440
 #, elixir-autogen, elixir-format
 msgid "Showing %{from} to %{to} of %{total} tickets"
 msgstr ""
@@ -696,22 +720,22 @@ msgstr ""
 msgid "Solution provided"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:230
+#: lib/phoenix_kit_customer_support/web/details.html.heex:231
 #, elixir-autogen, elixir-format
 msgid "Staff Only"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:340
+#: lib/phoenix_kit_customer_support/web/details.html.heex:342
 #, elixir-autogen, elixir-format
 msgid "Start Progress"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:307
+#: lib/phoenix_kit_customer_support/web/details.html.heex:309
 #, elixir-autogen, elixir-format
 msgid "Status & Actions"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:473
+#: lib/phoenix_kit_customer_support/web/details.html.heex:475
 #, elixir-autogen, elixir-format
 msgid "Status History"
 msgstr ""
@@ -728,7 +752,7 @@ msgstr ""
 msgid "This request is no longer unconfirmed."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:275
+#: lib/phoenix_kit_customer_support/web/list.html.heex:277
 #, elixir-autogen, elixir-format
 msgid "Ticket"
 msgstr ""
@@ -738,15 +762,17 @@ msgstr ""
 msgid "Tickets per page updated"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:307
+#: lib/phoenix_kit_customer_support/web/list.html.heex:309
 #, elixir-autogen, elixir-format
 msgid "Try adjusting your filters or search query."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:434
+#: lib/phoenix_kit_customer_support/web/details.html.heex:436
+#: lib/phoenix_kit_customer_support/web/edit.html.heex:63
 #: lib/phoenix_kit_customer_support/web/list.html.heex:144
 #: lib/phoenix_kit_customer_support/web/list.html.heex:194
-#: lib/phoenix_kit_customer_support/web/list.html.heex:345
+#: lib/phoenix_kit_customer_support/web/list.html.heex:347
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:307
 #, elixir-autogen, elixir-format
 msgid "Unassigned"
 msgstr ""
@@ -756,7 +782,7 @@ msgstr ""
 msgid "Write a public reply..."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:289
+#: lib/phoenix_kit_customer_support/web/details.html.heex:290
 #, elixir-autogen, elixir-format
 msgid "Write an internal note (not visible to customer)..."
 msgstr ""
@@ -766,7 +792,7 @@ msgstr ""
 msgid "You are signed in. A request sent from this form is not linked to your account and will not appear in My Tickets."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.html.heex:487
+#: lib/phoenix_kit_customer_support/web/details.html.heex:489
 #, elixir-autogen, elixir-format
 msgid "by %{name}"
 msgstr ""
@@ -776,69 +802,72 @@ msgstr ""
 msgid "Unconfirmed"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:271
+#: lib/phoenix_kit_customer_support/web/details.ex:286
 #, elixir-autogen, elixir-format
 msgid "%{count} file attached"
 msgid_plural "%{count} files attached"
 msgstr[0] ""
 msgstr[1] ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:234
+#: lib/phoenix_kit_customer_support/web/details.ex:249
 #, elixir-autogen, elixir-format
 msgid "Attachment removed"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:107
+#: lib/phoenix_kit_customer_support/web/details.ex:117
+#: lib/phoenix_kit_customer_support/web/user_details.ex:241
 #, elixir-autogen, elixir-format
 msgid "Comment added"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:86
+#: lib/phoenix_kit_customer_support/web/details.ex:96
+#: lib/phoenix_kit_customer_support/web/user_details.ex:149
 #, elixir-autogen, elixir-format
 msgid "Comment cannot be empty"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:206
+#: lib/phoenix_kit_customer_support/web/details.ex:221
 #, elixir-autogen, elixir-format
 msgid "Comment deleted"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:199
+#: lib/phoenix_kit_customer_support/web/details.ex:214
 #, elixir-autogen, elixir-format
 msgid "Comment not found"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:115
+#: lib/phoenix_kit_customer_support/web/details.ex:125
+#: lib/phoenix_kit_customer_support/web/user_details.ex:255
 #, elixir-autogen, elixir-format
 msgid "Failed to add comment"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:187
+#: lib/phoenix_kit_customer_support/web/details.ex:202
 #, elixir-autogen, elixir-format
 msgid "Failed to assign ticket"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:211
+#: lib/phoenix_kit_customer_support/web/details.ex:226
 #, elixir-autogen, elixir-format
 msgid "Failed to delete comment"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:244
+#: lib/phoenix_kit_customer_support/web/details.ex:259
 #, elixir-autogen, elixir-format
 msgid "Failed to remove attachment"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:162
+#: lib/phoenix_kit_customer_support/web/details.ex:177
 #, elixir-autogen, elixir-format
 msgid "Failed to update status"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:106
+#: lib/phoenix_kit_customer_support/web/details.ex:116
 #, elixir-autogen, elixir-format
 msgid "Internal note added"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:156
+#: lib/phoenix_kit_customer_support/web/details.ex:169
 #, elixir-autogen, elixir-format
 msgid "Invalid status transition"
 msgstr ""
@@ -848,12 +877,12 @@ msgstr ""
 msgid "Once a day, permanently deletes requests without an account whose sender never confirmed their email, once they are older than the period below. Confirmed requests and tickets from accounts are never deleted, and neither is a request that staff assigned, replied to, wrote a note on or moved out of Open. Off by default; until then, unconfirmed requests stay in the Unconfirmed view of the ticket list."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:159
+#: lib/phoenix_kit_customer_support/web/details.ex:174
 #, elixir-autogen, elixir-format
 msgid "Reopening tickets is not allowed"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:145
+#: lib/phoenix_kit_customer_support/web/details.ex:155
 #, elixir-autogen, elixir-format
 msgid "Status updated to %{status}"
 msgstr ""
@@ -863,12 +892,15 @@ msgstr ""
 msgid "The sender has not confirmed this email address, so a reply written here is not emailed to them. Confirm the request in the Unconfirmed view of the ticket list first; replies written before that are not sent afterwards."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:177
+#: lib/phoenix_kit_customer_support/web/details.ex:192
 #, elixir-autogen, elixir-format
 msgid "Ticket assigned to you"
 msgstr ""
 
 #: lib/phoenix_kit_customer_support/web/details.ex:35
+#: lib/phoenix_kit_customer_support/web/edit.ex:41
+#: lib/phoenix_kit_customer_support/web/user_details.ex:39
+#: lib/phoenix_kit_customer_support/web/user_details.ex:282
 #, elixir-autogen, elixir-format
 msgid "Ticket not found"
 msgstr ""
@@ -878,18 +910,18 @@ msgstr ""
 msgid "Ticket: %{title}"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:240
+#: lib/phoenix_kit_customer_support/web/details.ex:255
 #, elixir-autogen, elixir-format
 msgid "Attachment not found"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/edit.html.heex:77
+#: lib/phoenix_kit_customer_support/web/edit.html.heex:80
 #, elixir-autogen, elixir-format
 msgid "Change the status from the ticket's page, where each change is recorded in its history."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/list.html.heex:248
-#: lib/phoenix_kit_customer_support/web/list.html.heex:397
+#: lib/phoenix_kit_customer_support/web/list.html.heex:250
+#: lib/phoenix_kit_customer_support/web/list.html.heex:401
 #, elixir-autogen, elixir-format
 msgid "Confirm this request? Its sender has not proved they own this email address, and replies will be mailed to it."
 msgstr ""
@@ -899,12 +931,12 @@ msgstr ""
 msgid "The ticket is filed under your own account."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:347
+#: lib/phoenix_kit_customer_support/web/details.ex:367
 #, elixir-autogen, elixir-format
 msgid "This ticket has been deleted."
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/user_details.ex:235
+#: lib/phoenix_kit_customer_support/web/user_details.ex:259
 #: lib/phoenix_kit_customer_support/web/user_details.html.heex:151
 #, elixir-autogen, elixir-format
 msgid "This ticket is closed and no longer takes replies."
@@ -925,10 +957,225 @@ msgstr ""
 msgid "confirmed by staff"
 msgstr ""
 
-#: lib/phoenix_kit_customer_support/web/details.ex:352
-#: lib/phoenix_kit_customer_support/web/details.html.heex:316
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:138
+#: lib/phoenix_kit_customer_support/web/details.ex:372
+#: lib/phoenix_kit_customer_support/web/details.html.heex:318
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:144
+#: lib/phoenix_kit_customer_support/web/list.html.heex:210
+#: lib/phoenix_kit_customer_support/web/list.html.heex:354
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:34
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:284
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:97
 #, elixir-autogen, elixir-format
 msgctxt "ticket status"
 msgid "Open"
 msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:162
+#, elixir-autogen, elixir-format
+msgid "Add a comment"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:347
+#, elixir-autogen, elixir-format
+msgid "Add a comment above to continue the conversation with our support team."
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:251
+#, elixir-autogen, elixir-format
+msgid "Attach file"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/new.html.heex:116
+#, elixir-autogen, elixir-format
+msgid "Attached files:"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/edit.html.heex:22
+#, elixir-autogen, elixir-format
+msgid "Brief description of the issue"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_new.html.heex:27
+#, elixir-autogen, elixir-format
+msgid "Brief description of your issue"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/new.html.heex:4
+#: lib/phoenix_kit_customer_support/web/user_new.html.heex:14
+#, elixir-autogen, elixir-format
+msgid "Create New Ticket"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/new.html.heex:140
+#, elixir-autogen, elixir-format
+msgid "Create Ticket"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:66
+#, elixir-autogen, elixir-format
+msgid "Create your first ticket to get help from our support team."
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/edit.html.heex:43
+#: lib/phoenix_kit_customer_support/web/new.html.heex:53
+#, elixir-autogen, elixir-format
+msgid "Describe the issue in detail..."
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/new.html.heex:79
+#, elixir-autogen, elixir-format
+msgid "Drag and drop files here, or click to browse"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_new.html.heex:145
+#, elixir-autogen, elixir-format
+msgid "Drop files here or click to upload"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/edit.ex:48
+#: lib/phoenix_kit_customer_support/web/edit.html.heex:7
+#, elixir-autogen, elixir-format
+msgid "Edit Ticket"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/new.html.heex:29
+#, elixir-autogen, elixir-format
+msgid "Enter ticket title"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/new.ex:102
+#: lib/phoenix_kit_customer_support/web/user_details.ex:132
+#: lib/phoenix_kit_customer_support/web/user_new.ex:98
+#, elixir-autogen, elixir-format
+msgid "Failed to store \"%{name}\". Please try again."
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:227
+#: lib/phoenix_kit_customer_support/web/user_new.html.heex:114
+#, elixir-autogen, elixir-format
+msgid "File is too large"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:231
+#: lib/phoenix_kit_customer_support/web/user_new.html.heex:118
+#, elixir-autogen, elixir-format
+msgid "File type not accepted"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_new.html.heex:148
+#, elixir-autogen, elixir-format
+msgid "Images, PDFs, documents (max 10MB each, up to 5 files)"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:255
+#, elixir-autogen, elixir-format
+msgid "Max 3 files, 10MB each"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/new.html.heex:82
+#, elixir-autogen, elixir-format
+msgid "Max 5 files, 10MB each. Supported: images, PDF, DOC, TXT"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:345
+#, elixir-autogen, elixir-format
+msgid "Need more help?"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:124
+#, elixir-autogen, elixir-format
+msgid "No comments yet."
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:64
+#, elixir-autogen, elixir-format
+msgid "No tickets with this status. Try a different filter."
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:61
+#, elixir-autogen, elixir-format
+msgid "No tickets yet"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:139
+#, elixir-autogen, elixir-format
+msgid "Page %{page} of %{total}"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_new.html.heex:41
+#, elixir-autogen, elixir-format
+msgid "Please describe your issue in detail..."
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:263
+#, elixir-autogen, elixir-format
+msgid "Send Comment"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/edit.ex:99
+#: lib/phoenix_kit_customer_support/web/edit.ex:105
+#: lib/phoenix_kit_customer_support/web/new.ex:164
+#, elixir-autogen, elixir-format
+msgid "Something went wrong. Please try again."
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_new.html.heex:168
+#, elixir-autogen, elixir-format
+msgid "Submit Ticket"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:336
+#, elixir-autogen, elixir-format
+msgid "This ticket has been closed."
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:329
+#, elixir-autogen, elixir-format
+msgid "This ticket has been resolved."
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:276
+#, elixir-autogen, elixir-format
+msgid "Ticket Details"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/new.ex:153
+#: lib/phoenix_kit_customer_support/web/user_new.ex:145
+#, elixir-autogen, elixir-format
+msgid "Ticket created successfully"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/edit.ex:91
+#, elixir-autogen, elixir-format
+msgid "Ticket updated successfully"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/new.ex:53
+#: lib/phoenix_kit_customer_support/web/user_details.ex:74
+#: lib/phoenix_kit_customer_support/web/user_list.ex:40
+#: lib/phoenix_kit_customer_support/web/user_new.ex:49
+#, elixir-autogen, elixir-format
+msgid "Tickets module is not enabled"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:6
+#, elixir-autogen, elixir-format
+msgid "Track your support requests"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/new.html.heex:95
+#, elixir-autogen, elixir-format
+msgid "Uploading:"
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_details.html.heex:168
+#, elixir-autogen, elixir-format
+msgid "Write your comment here..."
+msgstr ""
+
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:115
+#, elixir-autogen, elixir-format
+msgid "comment"
+msgid_plural "comments"
+msgstr[0] ""
+msgstr[1] ""

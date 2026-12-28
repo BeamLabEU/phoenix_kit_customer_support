@@ -4,6 +4,45 @@ All notable changes to this project will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.7.0 - 2026-12-28
+
+No migration. Run `mix phoenix_kit.update` when upgrading, so that the daily cleanup job is written into the host's crontab. The job deletes nothing until an admin turns the cleanup on.
+
+### Added
+
+- **Unconfirmed requests are visible to staff.** The admin ticket list has an **Unconfirmed** view for requests without an account whose sender has not opened the emailed link. Staff can confirm one by hand (it becomes a normal ticket, marked "confirmed by staff") or delete it. Both are recorded in the activity log. A guest who opens the link after a confirmation by hand is recorded as confirmed by email.
+- **Automatic cleanup of old unconfirmed requests (opt-in, off by default).** `customer_support_unconfirmed_cleanup_enabled` and `customer_support_unconfirmed_cleanup_days` (default 90, never fewer than 30, never shorter than the guest link's lifetime). A request staff worked on is kept. See `PhoenixKitCustomerSupport.UnconfirmedRequests`.
+- **The customer's ticket page follows staff replies and changes** while it is open.
+- Files attached to a comment are shown under it, to staff and to the customer.
+- New functions: `count_tickets/1`, `edit_ticket/4`, `unassign_ticket/2`, `get_ticket_comment/2`. `create_comment/4` takes `as_customer:` and `file_uuids:`, `remove_attachment/2` takes `ticket_uuid:`, and `list_tickets/1` takes `assigned_to_uuid: :unassigned`.
+- New events: `{:ticket_deleted, ticket}` and `:unconfirmed_changed`. A host process subscribed to the admin topic receives them too.
+- Russian and Estonian translations of the staff, customer and guest pages, both new-ticket forms and the edit form.
+
+### Changed
+
+- **The core floor is raised to `>= 3.14.1 and < 4.0.0`,** and the built-in `JSON` module replaces `jason`.
+- **Turning off requests without an account stops new requests only.** Requests already filed keep their links, replies and emails.
+- **A customer can no longer comment on a closed ticket,** as on the guest page.
+- **The status is no longer changed from the Edit page,** only from the ticket's page, where the change is recorded. An assignee change on Edit is recorded in the history too.
+- A ticket's description is limited to 10,000 characters. Longer ones already stored still save.
+- Staff and customer lists reload on a new ticket, a status change or an assignment, so filters, pages and counts stay right.
+- Search takes `%` and `_` as typed.
+
+### Fixed
+
+- **The "Tickets per page" setting could not be changed in the browser.** Its select was outside a form, where LiveView refuses to send changes.
+- **A status change, an assignment or an unassignment made from a stale page** is decided on the ticket as it is now. It could reopen a closed ticket, record a transition that never happened, or skip an unassign the row still needed.
+- A half-written reply no longer disappears when the page updates (an upload, another person's change) on the staff, customer and guest pages.
+- With reopening turned off, "Return to Open" on an in-progress ticket works.
+- Assigning a ticket no longer crashes the staff pages that are open on it.
+- A ticket whose customer account was deleted can still be assigned, edited and moved through its statuses.
+- Broadcasts are sent after their transaction commits, and not at all when it rolls back.
+- A reference to a row that no longer exists returns a changeset error instead of raising.
+- Status filters and paging on My Tickets work, the Unassigned filter leaves assigned tickets out, and the ticket total follows the filters.
+- Unusable URL parameters (page, status, assignee, a NUL byte in the search) no longer crash the lists.
+- Adding files no longer attaches the already attached ones again, and the file limit counts files already uploaded.
+- A refused save on the Edit page keeps the chosen assignee and shows why an assignment was refused.
+
 ## 0.6.0 - 2026-11-29
 
 Run the module migration when upgrading (chain V2). It is additive, and it is needed even where guest requests stay off.

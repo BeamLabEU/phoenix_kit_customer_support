@@ -133,7 +133,7 @@ defmodule PhoenixKitCustomerSupport.Web.PerPageSettingTest do
       {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
 
       view
-      |> form("#customer-support-per-page-form", %{"per_page" => "50"})
+      |> form("#per-page-form", %{"per_page" => "50"})
       |> render_change()
 
       assert Settings.get_setting(@key) == "50"
@@ -146,7 +146,7 @@ defmodule PhoenixKitCustomerSupport.Web.PerPageSettingTest do
     test "does not resend the size when the page reconnects", %{conn: conn} do
       {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
 
-      assert has_element?(view, "#customer-support-per-page-form[phx-auto-recover='ignore']")
+      assert has_element?(view, "#per-page-form[phx-auto-recover='ignore']")
     end
   end
 

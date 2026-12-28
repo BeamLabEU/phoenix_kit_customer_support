@@ -41,26 +41,23 @@
           <.icon name="hero-cog-6-tooth" class="w-6 h-6" /> {gettext("Module Configuration")}
         </h2>
 
-        <%!-- Per Page. The form is what makes the choice reach the server: a
-             browser sends `phx-change` for a control only from inside one.
-             It saves as it is made, so a reconnect has nothing to resend. --%>
-        <form
-          id="customer-support-per-page-form"
-          phx-change="update_per_page"
-          phx-auto-recover="ignore"
-          class="fieldset"
-        >
-          <label class="label" for="customer-support-per-page">
+        <%!-- Per Page --%>
+        <div class="fieldset">
+          <label class="label" for="per-page">
             <span class="fieldset-legend font-medium">{gettext("Tickets Per Page")}</span>
           </label>
-          <.select
-            id="customer-support-per-page"
-            name="per_page"
-            value={@per_page}
-            options={per_page_options(@per_page)}
-            class="max-w-xs"
-          />
-        </form>
+          <%!-- LiveView sends a change event only from inside a form. The size
+               is saved as it is chosen, so a reconnect has nothing to resend. --%>
+          <form id="per-page-form" phx-change="update_per_page" phx-auto-recover="ignore">
+            <.select
+              id="per-page"
+              name="per_page"
+              value={@per_page}
+              options={per_page_options(@per_page)}
+              class="max-w-xs"
+            />
+          </form>
+        </div>
       </div>
     </div>
 

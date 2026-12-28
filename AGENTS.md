@@ -11,7 +11,7 @@ no JavaScript of its own.
   attribute. Use a `phx-` binding or `Phoenix.LiveView.JS`.
 - A new inline `<style>` / `<script>` carries the page's nonce. Call core's
   `PhoenixKitWeb.CSP.nonce/1` directly: it is there since core 3.10.0, below this
-  module's floor (3.14.0), so no feature detection is needed. Never
+  module's floor (3.14.1), so no feature detection is needed. Never
   put a nonce into a cached body or an e-mail.
 - When introducing the first JavaScript bundle, extend the guard to scan the
   files declared by `js_sources/0` and check any inline markup they create.

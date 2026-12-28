@@ -12,15 +12,15 @@ defmodule PhoenixKitCustomerSupport.CorePinConformanceTest do
   fails outright, with no degraded mode. Nothing else in this repo's own
   test run would notice.
 
-  The requirement is `>= 3.14.0 and < 4.0.0`. The floor is the minimum core
+  The requirement is `>= 3.14.1 and < 4.0.0`. The floor is the minimum core
   every PhoenixKit module requires; it carries everything this module builds
   on: `PhoenixKit.Utils.Slug.put_slug/3` (which `Ticket.changeset/2` calls)
   and the `file_references/0` and `expected_schema/0` callbacks. The ceiling
   is open through every core 3.x.
   """
 
-  @floor "3.14.0"
-  @must_admit ["3.14.0", "3.14.1", "3.15.0", "3.99.9"]
+  @floor "3.14.1"
+  @must_admit ["3.14.1", "3.14.2", "3.15.0", "3.99.9"]
   @must_reject [
     "1.7.236",
     "2.0.0",
@@ -33,6 +33,7 @@ defmodule PhoenixKitCustomerSupport.CorePinConformanceTest do
     "3.12.9",
     "3.13.0",
     "3.13.9",
+    "3.14.0",
     "4.0.0"
   ]
 
@@ -47,7 +48,7 @@ defmodule PhoenixKitCustomerSupport.CorePinConformanceTest do
              "`:phoenix_kit` requirement #{inspect(requirement)} rejects core #{version}. " <>
                "A pin that excludes a core minor at or above the floor breaks `mix deps.get` " <>
                "for every host running this module alongside that core. Keep the floor " <>
-               "patch-precise and the ceiling open (`>= 3.14.0 and < 4.0.0`), never a " <>
+               "patch-precise and the ceiling open (`>= 3.14.1 and < 4.0.0`), never a " <>
                "three-segment `~>`."
     end
 

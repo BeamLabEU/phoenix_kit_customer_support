@@ -1,11 +1,29 @@
 defmodule PhoenixKitCustomerSupport.Web.ListParams do
   @moduledoc false
-  # Reads the ticket lists' URL and event params. Whatever arrives is the
-  # visitor's to type, so nothing here raises: an unusable value falls back
-  # to "no filter" / page 1. (A page past the last one is the list's to clamp:
-  # it knows the count.)
+  # Reads what the ticket lists are built from: their URL and event params,
+  # and the stored page size. The params are the visitor's to type and the
+  # setting can hold anything, so nothing here raises: an unusable value falls
+  # back to "no filter" / page 1 / the default size. (A page past the last one
+  # is the list's to clamp: it knows the count.)
 
+  alias PhoenixKit.Settings
   alias PhoenixKitCustomerSupport.Ticket
+
+  @default_per_page 20
+  # The largest size the settings page offers.
+  @max_per_page 100
+
+  @doc """
+  Rows on a ticket list page, from the `customer_support_per_page` setting:
+  #{@default_per_page} when it is unset, not a number, zero or negative, and never more
+  than #{@max_per_page}.
+  """
+  def per_page do
+    case Settings.get_integer_setting("customer_support_per_page", @default_per_page) do
+      size when size > 0 -> min(size, @max_per_page)
+      _ -> @default_per_page
+    end
+  end
 
   @doc "A page number of 1 or more; 1 for anything that is not one."
   def page(value) when is_integer(value), do: max(value, 1)

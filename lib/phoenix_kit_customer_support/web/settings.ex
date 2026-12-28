@@ -9,6 +9,7 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
   alias PhoenixKit.Settings
   alias PhoenixKitCustomerSupport
   alias PhoenixKitCustomerSupport.UnconfirmedRequests
+  alias PhoenixKitCustomerSupport.Web.ListParams
   alias PhoenixKitWeb.Actor
 
   @per_page_choices ~w(10 20 50 100)
@@ -162,10 +163,7 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
   defp load_settings(socket) do
     socket
     |> assign(:enabled, PhoenixKitCustomerSupport.enabled?())
-    |> assign(
-      :per_page,
-      Settings.get_setting("customer_support_per_page", "20") |> String.to_integer()
-    )
+    |> assign(:per_page, ListParams.per_page())
     |> assign(
       :internal_notes_enabled,
       Settings.get_boolean_setting("customer_support_internal_notes_enabled", true)

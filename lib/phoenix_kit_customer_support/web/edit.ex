@@ -1,12 +1,19 @@
 defmodule PhoenixKitCustomerSupport.Web.Edit do
   @moduledoc """
-  LiveView for creating and editing support tickets.
+  LiveView for editing a support ticket's title, description and assignee.
+
+  Status changes are made on the Details page, where they go through the
+  ticket workflow (allowed transitions, status history, resolved/closed
+  dates, the reopen setting). An assignee change goes through
+  `PhoenixKitCustomerSupport.assign_ticket/3` /
+  `PhoenixKitCustomerSupport.unassign_ticket/2`, so it is recorded in the
+  history too.
   """
 
   use PhoenixKitWeb, :live_view
 
-  alias PhoenixKit.Modules.Storage
-  alias PhoenixKit.Settings
+  import PhoenixKitCustomerSupport.Web.ModuleGettext
+
   alias PhoenixKit.Users.Auth
   alias PhoenixKit.Users.Roles
   alias PhoenixKit.Utils.Routes
@@ -17,7 +24,7 @@ defmodule PhoenixKitCustomerSupport.Web.Edit do
   def mount(params, _session, socket) do
     if PhoenixKitCustomerSupport.enabled?() do
       current_user = socket.assigns[:phoenix_kit_current_user]
-      socket = load_ticket_or_new(socket, params, current_user)
+      socket = load_ticket(socket, params, current_user)
       {:ok, socket}
     else
       {:ok,
@@ -27,7 +34,7 @@ defmodule PhoenixKitCustomerSupport.Web.Edit do
     end
   end
 
-  defp load_ticket_or_new(socket, %{"id" => id}, current_user) do
+  defp load_ticket(socket, %{"id" => id}, current_user) do
     case PhoenixKitCustomerSupport.get_ticket(id, preload: [:user, :assigned_to]) do
       nil ->
         socket
@@ -43,30 +50,9 @@ defmodule PhoenixKitCustomerSupport.Web.Edit do
         |> assign(:changeset, changeset)
         |> assign(:form, to_form(changeset))
         |> assign(:current_user, current_user)
-        |> assign(:staff_users, list_support_staff())
+        |> assign(:staff_users, staff_options(ticket))
         |> assign(:action, :edit)
     end
-  end
-
-  defp load_ticket_or_new(socket, _params, current_user) do
-    ticket = %Ticket{user_uuid: current_user.uuid}
-    changeset = Ticket.changeset(ticket, %{})
-
-    socket
-    |> assign(:page_title, "New Ticket")
-    |> assign(:ticket, ticket)
-    |> assign(:changeset, changeset)
-    |> assign(:form, to_form(changeset))
-    |> assign(:current_user, current_user)
-    |> assign(:all_users, list_all_users())
-    |> assign(:action, :new)
-    |> assign(:show_media_selector, false)
-    |> assign(:pending_file_uuids, [])
-    |> assign(:pending_files, [])
-    |> assign(
-      :attachments_enabled,
-      Settings.get_boolean_setting("customer_support_attachments_enabled", true)
-    )
   end
 
   @impl true
@@ -89,89 +75,27 @@ defmodule PhoenixKitCustomerSupport.Web.Edit do
     save_ticket(socket, socket.assigns.action, params)
   end
 
-  @impl true
-  def handle_event("open_media_selector", _params, socket) do
-    {:noreply, assign(socket, :show_media_selector, true)}
-  end
-
-  @impl true
-  def handle_event("close_media_selector", _params, socket) do
-    {:noreply, assign(socket, :show_media_selector, false)}
-  end
-
-  @impl true
-  def handle_event("remove_pending_file", %{"uuid" => file_uuid}, socket) do
-    pending_file_uuids = Enum.reject(socket.assigns.pending_file_uuids, &(&1 == file_uuid))
-    pending_files = Enum.reject(socket.assigns.pending_files, &(&1.uuid == file_uuid))
-
-    {:noreply,
-     socket
-     |> assign(:pending_file_uuids, pending_file_uuids)
-     |> assign(:pending_files, pending_files)}
-  end
-
-  @impl true
-  def handle_info({:media_selected, file_uuids}, socket) do
-    # Load file details for display
-    pending_files =
-      Enum.map(file_uuids, fn file_uuid ->
-        Storage.get_file(file_uuid)
-      end)
-      |> Enum.reject(&is_nil/1)
-
-    {:noreply,
-     socket
-     |> assign(:show_media_selector, false)
-     |> assign(:pending_file_uuids, file_uuids)
-     |> assign(:pending_files, pending_files)}
-  end
-
-  defp save_ticket(socket, :new, params) do
-    current_user = socket.assigns.current_user
-    pending_file_uuids = socket.assigns.pending_file_uuids
-
-    # Use the selected user or default to current user
-    user_uuid =
-      case Map.get(params, "user_uuid") do
-        nil -> current_user.uuid
-        "" -> current_user.uuid
-        uuid -> uuid
-      end
-
-    try do
-      case PhoenixKitCustomerSupport.create_ticket(user_uuid, params) do
-        {:ok, ticket} ->
-          # Add pending attachments to the newly created ticket
-          Enum.each(pending_file_uuids, fn file_uuid ->
-            PhoenixKitCustomerSupport.add_attachment_to_ticket(ticket.uuid, file_uuid)
-          end)
-
-          {:noreply,
-           socket
-           |> put_flash(:info, "Ticket created successfully")
-           |> push_navigate(to: Routes.path("/admin/customer-support/tickets/#{ticket.uuid}"))}
-
-        {:error, %Ecto.Changeset{} = changeset} ->
-          {:noreply, assign(socket, :form, to_form(changeset))}
-      end
-    rescue
-      e ->
-        require Logger
-        Logger.error("Ticket save failed: #{Exception.message(e)}")
-        {:noreply, put_flash(socket, :error, "Something went wrong. Please try again.")}
-    end
-  end
-
   defp save_ticket(socket, :edit, params) do
-    case PhoenixKitCustomerSupport.update_ticket(socket.assigns.ticket, params) do
-      {:ok, ticket} ->
+    # Only the title, the description and the assignee are taken (the
+    # changeset also casts the customer, the slug, the status, the status
+    # dates and metadata); all in one transaction.
+    case PhoenixKitCustomerSupport.edit_ticket(
+           socket.assigns.ticket,
+           params,
+           Map.get(params, "assigned_to_uuid"),
+           socket.assigns.current_user
+         ) do
+      {:ok, updated} ->
         {:noreply,
          socket
          |> put_flash(:info, "Ticket updated successfully")
-         |> push_navigate(to: Routes.path("/admin/customer-support/tickets/#{ticket.uuid}"))}
+         |> push_navigate(to: Routes.path("/admin/customer-support/tickets/#{updated.uuid}"))}
 
       {:error, %Ecto.Changeset{} = changeset} ->
         {:noreply, assign(socket, :form, to_form(changeset))}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, "Something went wrong. Please try again.")}
     end
   rescue
     e ->
@@ -180,13 +104,15 @@ defmodule PhoenixKitCustomerSupport.Web.Edit do
       {:noreply, put_flash(socket, :error, "Something went wrong. Please try again.")}
   end
 
-  defp list_all_users do
-    # Get all users for customer selection
-    %{users: users} = Auth.list_users_paginated(page: 1, page_size: 1000)
-    users
-  rescue
-    _ -> []
+  # The current assignee is always an option: someone the staff query misses
+  # (a custom role, an account beyond its page) would otherwise be dropped
+  # from the select, and saving the form would unassign the ticket.
+  defp staff_options(%Ticket{assigned_to: %{uuid: uuid} = assignee}) do
+    staff = list_support_staff()
+    if Enum.any?(staff, &(&1.uuid == uuid)), do: staff, else: [assignee | staff]
   end
+
+  defp staff_options(_ticket), do: list_support_staff()
 
   defp list_support_staff do
     # Get users who can handle tickets (for assignment)

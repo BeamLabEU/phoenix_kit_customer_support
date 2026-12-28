@@ -97,9 +97,12 @@ defmodule PhoenixKitCustomerSupport.TicketAttachment do
     |> validate_required([:file_uuid, :position])
     |> validate_number(:position, greater_than: 0)
     |> validate_parent_reference()
-    |> foreign_key_constraint(:ticket_uuid)
-    |> foreign_key_constraint(:comment_uuid)
-    |> foreign_key_constraint(:file_uuid)
+    # Named: the constraints predate Ecto's default naming for these columns.
+    |> foreign_key_constraint(:ticket_uuid, name: :phoenix_kit_ticket_attachments_ticket_id_fkey)
+    |> foreign_key_constraint(:comment_uuid,
+      name: :phoenix_kit_ticket_attachments_comment_id_fkey
+    )
+    |> foreign_key_constraint(:file_uuid, name: :phoenix_kit_ticket_attachments_file_id_fkey)
   end
 
   @doc """

@@ -131,9 +131,10 @@ defmodule PhoenixKitCustomerSupport.TicketComment do
     ])
     |> validate_required([:ticket_uuid, :user_uuid, :content])
     |> validate_length(:content, min: 1, max: 10_000)
-    |> foreign_key_constraint(:ticket_uuid)
-    |> foreign_key_constraint(:user_uuid)
-    |> foreign_key_constraint(:parent_uuid)
+    # Named: the constraints predate Ecto's default naming for these columns.
+    |> foreign_key_constraint(:ticket_uuid, name: :phoenix_kit_ticket_comments_ticket_id_fkey)
+    |> foreign_key_constraint(:user_uuid, name: :fk_ticket_comments_user_uuid)
+    |> foreign_key_constraint(:parent_uuid, name: :phoenix_kit_ticket_comments_parent_id_fkey)
   end
 
   @doc """
@@ -148,7 +149,7 @@ defmodule PhoenixKitCustomerSupport.TicketComment do
     |> put_change(:depth, 0)
     |> validate_required([:ticket_uuid, :content])
     |> validate_length(:content, min: 1, max: 10_000)
-    |> foreign_key_constraint(:ticket_uuid)
+    |> foreign_key_constraint(:ticket_uuid, name: :phoenix_kit_ticket_comments_ticket_id_fkey)
   end
 
   @doc "Whether the comment was written by a ticket's guest (no user)."

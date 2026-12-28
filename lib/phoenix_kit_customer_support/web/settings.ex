@@ -8,6 +8,10 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
 
   alias PhoenixKit.Settings
   alias PhoenixKitCustomerSupport
+  alias PhoenixKitCustomerSupport.UnconfirmedRequests
+  alias PhoenixKitWeb.Actor
+
+  @per_page_choices ~w(10 20 50 100)
 
   @impl true
   def mount(_params, _session, socket) do
@@ -15,7 +19,7 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
 
     socket =
       socket
-      |> assign(:page_title, "Customer Support Settings")
+      |> assign(:page_title, gettext("Customer Support Settings"))
       |> assign(:current_user, current_user)
       |> load_settings()
 
@@ -33,7 +37,7 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
       socket,
       "customer_support_internal_notes_enabled",
       :internal_notes_enabled,
-      "Internal notes"
+      &internal_notes_message/1
     )
   end
 
@@ -43,13 +47,18 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
       socket,
       "customer_support_attachments_enabled",
       :attachments_enabled,
-      "Attachments"
+      &attachments_message/1
     )
   end
 
   @impl true
   def handle_event("toggle_allow_reopen", _params, socket) do
-    toggle_boolean_setting(socket, "customer_support_allow_reopen", :allow_reopen, "Allow reopen")
+    toggle_boolean_setting(
+      socket,
+      "customer_support_allow_reopen",
+      :allow_reopen,
+      &allow_reopen_message/1
+    )
   end
 
   @impl true
@@ -58,39 +67,97 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
       socket,
       "customer_support_allow_anonymous_requests",
       :allow_anonymous_requests,
-      "Requests without an account"
+      &anonymous_requests_message/1
     )
   end
 
   @impl true
-  def handle_event("update_per_page", %{"per_page" => value}, socket) do
-    case Settings.update_setting("customer_support_per_page", value) do
+  def handle_event("toggle_unconfirmed_cleanup", _params, socket) do
+    toggle_boolean_setting(
+      socket,
+      UnconfirmedRequests.cleanup_enabled_key(),
+      :unconfirmed_cleanup_enabled,
+      &unconfirmed_cleanup_message/1
+    )
+  end
+
+  @impl true
+  def handle_event("update_cleanup_days", %{"cleanup_days" => value}, socket)
+      when is_binary(value) do
+    with {days, ""} <- Integer.parse(value),
+         true <- days in UnconfirmedRequests.day_choices(),
+         {:ok, _} <-
+           Settings.update_setting(
+             UnconfirmedRequests.cleanup_days_key(),
+             value,
+             history_opts(socket)
+           ) do
+      {:noreply,
+       socket
+       |> put_flash(:info, gettext("Cleanup period updated"))
+       |> assign(:unconfirmed_cleanup_days, days)}
+    else
+      _ -> {:noreply, put_flash(socket, :error, gettext("Failed to update setting"))}
+    end
+  end
+
+  @impl true
+  def handle_event("update_per_page", %{"per_page" => value}, socket)
+      when value in @per_page_choices do
+    case Settings.update_setting("customer_support_per_page", value, history_opts(socket)) do
       {:ok, _} ->
         {:noreply,
          socket
-         |> put_flash(:info, "Per page setting updated")
+         |> put_flash(:info, gettext("Tickets per page updated"))
          |> assign(:per_page, String.to_integer(value))}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Failed to update setting")}
+        {:noreply, put_flash(socket, :error, gettext("Failed to update setting"))}
     end
   end
 
-  defp toggle_boolean_setting(socket, key, assign_key, label) do
+  # Anything else (a crafted event) changes nothing: a stored non-number
+  # would break every later mount of the ticket list.
+  def handle_event(event, _params, socket)
+      when event in ["update_per_page", "update_cleanup_days"] do
+    {:noreply, put_flash(socket, :error, gettext("Failed to update setting"))}
+  end
+
+  defp toggle_boolean_setting(socket, key, assign_key, message) do
     current_value = Map.get(socket.assigns, assign_key)
     new_value = !current_value
 
-    case Settings.update_setting(key, to_string(new_value)) do
+    case Settings.update_setting(key, to_string(new_value), history_opts(socket)) do
       {:ok, _} ->
         {:noreply,
          socket
-         |> put_flash(:info, "#{label} #{if new_value, do: "enabled", else: "disabled"}")
+         |> put_flash(:info, message.(new_value))
          |> assign(assign_key, new_value)}
 
       {:error, _} ->
-        {:noreply, put_flash(socket, :error, "Failed to update setting")}
+        {:noreply, put_flash(socket, :error, gettext("Failed to update setting"))}
     end
   end
+
+  # Who changed the setting, for core's settings history: without it the
+  # entry reads as a `system` change by nobody.
+  defp history_opts(socket), do: [actor_uuid: Actor.uuid(socket), source: "settings"]
+
+  # One whole sentence per state, so each translates as a unit.
+  defp internal_notes_message(true), do: gettext("Internal notes turned on")
+  defp internal_notes_message(false), do: gettext("Internal notes turned off")
+  defp attachments_message(true), do: gettext("Attachments turned on")
+  defp attachments_message(false), do: gettext("Attachments turned off")
+  defp allow_reopen_message(true), do: gettext("Reopening tickets turned on")
+  defp allow_reopen_message(false), do: gettext("Reopening tickets turned off")
+  defp anonymous_requests_message(true), do: gettext("Requests without an account turned on")
+  defp anonymous_requests_message(false), do: gettext("Requests without an account turned off")
+
+  defp unconfirmed_cleanup_message(true),
+    do: gettext("Automatic cleanup of unconfirmed requests turned on")
+
+  defp unconfirmed_cleanup_message(false),
+    do: gettext("Automatic cleanup of unconfirmed requests turned off")
 
   defp load_settings(socket) do
     socket
@@ -112,6 +179,8 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
       :allow_anonymous_requests,
       Settings.get_boolean_setting("customer_support_allow_anonymous_requests", false)
     )
+    |> assign(:unconfirmed_cleanup_enabled, UnconfirmedRequests.cleanup_enabled?())
+    |> assign(:unconfirmed_cleanup_days, UnconfirmedRequests.cleanup_days())
     |> assign(:stats, PhoenixKitCustomerSupport.get_stats())
   end
 end

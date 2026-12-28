@@ -2,7 +2,7 @@
   <.admin_page_header
     back={Routes.path("/admin/customer-support/tickets")}
     title={gettext("Create New Ticket")}
-    subtitle={gettext("Create a support ticket on behalf of a user")}
+    subtitle={cs_gettext("The ticket is filed under your own account.")}
   />
 
   <%!-- Form --%>
@@ -37,35 +37,6 @@
             <% end %>
           </div>
         <% end %>
-      </div>
-
-      <%!-- Priority --%>
-      <div class="fieldset">
-        <label class="label" for="ticket_priority">
-          <span class="fieldset-legend font-medium">{gettext("Priority")}</span>
-        </label>
-        <label class="select w-full max-w-xs">
-          <select
-            id="ticket_priority"
-            name="ticket[priority]"
-          >
-            <option
-              value="low"
-              selected={@form[:priority].value == "low" || @form[:priority].value == nil}
-            >
-              {gettext("Low")}
-            </option>
-            <option value="medium" selected={@form[:priority].value == "medium"}>
-              {gettext("Medium")}
-            </option>
-            <option value="high" selected={@form[:priority].value == "high"}>
-              {gettext("High")}
-            </option>
-            <option value="urgent" selected={@form[:priority].value == "urgent"}>
-              {gettext("Urgent")}
-            </option>
-          </select>
-        </label>
       </div>
 
       <%!-- Description --%>

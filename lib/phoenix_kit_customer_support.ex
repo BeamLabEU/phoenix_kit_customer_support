@@ -148,12 +148,11 @@ defmodule PhoenixKitCustomerSupport do
   def get_config do
     %{
       enabled: enabled?(),
-      total_tickets: count_tickets(),
+      total_tickets: count_all_tickets(),
       open_tickets: count_tickets_by_status("open"),
       in_progress_tickets: count_tickets_by_status("in_progress"),
       resolved_tickets: count_tickets_by_status("resolved"),
       closed_tickets: count_tickets_by_status("closed"),
-      comments_enabled: Settings.get_boolean_setting("customer_support_comments_enabled", true),
       internal_notes_enabled:
         Settings.get_boolean_setting("customer_support_internal_notes_enabled", true),
       attachments_enabled:
@@ -175,7 +174,7 @@ defmodule PhoenixKitCustomerSupport do
     ]
   end
 
-  defp count_tickets do
+  defp count_all_tickets do
     Ticket |> exclude_unverified_guests() |> repo().aggregate(:count, :uuid)
   rescue
     _ -> 0
@@ -227,6 +226,14 @@ defmodule PhoenixKitCustomerSupport do
 
   @impl PhoenixKit.Module
   def css_sources, do: [:phoenix_kit_customer_support]
+
+  # The daily cleanup of unconfirmed guest requests. Declared so `mix
+  # phoenix_kit.install` / `update` write it into the host's crontab; it runs
+  # in core's `default` queue and deletes nothing unless an admin turns the
+  # cleanup on (`PhoenixKitCustomerSupport.UnconfirmedRequests`).
+  @impl PhoenixKit.Module
+  def oban_crons,
+    do: [{"30 3 * * *", PhoenixKitCustomerSupport.Workers.UnconfirmedCleanupWorker}]
 
   @impl PhoenixKit.Module
   def permission_metadata do
@@ -330,22 +337,17 @@ defmodule PhoenixKitCustomerSupport do
   defp create_ticket_with_uuid(user_uuid, attrs) do
     attrs =
       attrs
+      |> ensure_string_keys()
       |> Map.put("user_uuid", user_uuid)
       |> Map.put("status", "open")
 
-    repo().transaction(fn ->
-      case %Ticket{}
-           |> Ticket.changeset(attrs)
-           |> repo().insert() do
-        {:ok, ticket} ->
-          create_status_history(ticket.uuid, user_uuid, nil, "open", nil)
-          # Preloaded like the staff list's rows: the List page prepends the
-          # broadcast ticket and reads `ticket.user` / `ticket.assigned_to`.
-          Events.broadcast_ticket_created(repo().preload(ticket, [:user, :assigned_to]))
-          ticket
-
-        {:error, changeset} ->
-          repo().rollback(changeset)
+    commit_and_broadcast(fn ->
+      with {:ok, ticket} <- %Ticket{} |> Ticket.changeset(attrs) |> repo().insert() do
+        create_status_history(ticket.uuid, user_uuid, nil, "open", nil)
+        # Preloaded like the staff list's rows: the List page prepends the
+        # broadcast ticket and reads `ticket.user` / `ticket.assigned_to`.
+        loaded = repo().preload(ticket, [:user, :assigned_to])
+        {:ok, ticket, [fn -> Events.broadcast_ticket_created(loaded) end]}
       end
     end)
   end
@@ -364,13 +366,38 @@ defmodule PhoenixKitCustomerSupport do
       {:ok, %Ticket{}}
   """
   def update_ticket(%Ticket{} = ticket, attrs) do
-    ticket
-    |> Ticket.changeset(attrs)
-    |> repo().update()
+    with {:ok, updated_ticket} <- write_ticket(ticket, attrs) do
+      Events.broadcast_ticket_updated(updated_ticket)
+      {:ok, updated_ticket}
+    end
+  end
+
+  # The write without the broadcast, for callers inside a transaction.
+  # Changing `assigned_to_uuid` makes Ecto reset a loaded `assigned_to` to
+  # NotLoaded, and the pages that receive the broadcast read `ticket.user` /
+  # `ticket.assigned_to`: reload both.
+  defp write_ticket(ticket, attrs) do
+    with {:ok, updated} <- ticket |> Ticket.changeset(attrs) |> repo().update() do
+      {:ok, repo().preload(updated, [:user, :assigned_to], force: true)}
+    end
+  end
+
+  # Runs `fun` in a transaction and sends its broadcasts only once that has
+  # committed: a subscriber re-reads the database on them, so one sent earlier
+  # shows it the old rows, and one from a write that is then rolled back shows
+  # it a change that never happened. `fun` returns `{:ok, result, broadcasts}`
+  # (zero-arity functions) or `{:error, reason}`.
+  defp commit_and_broadcast(fun) do
+    repo().transaction(fn ->
+      case fun.() do
+        {:ok, result, broadcasts} -> {result, broadcasts}
+        {:error, reason} -> repo().rollback(reason)
+      end
+    end)
     |> case do
-      {:ok, updated_ticket} ->
-        Events.broadcast_ticket_updated(updated_ticket)
-        {:ok, updated_ticket}
+      {:ok, {result, broadcasts}} ->
+        Enum.each(broadcasts, & &1.())
+        {:ok, result}
 
       error ->
         error
@@ -390,7 +417,14 @@ defmodule PhoenixKitCustomerSupport do
       {:ok, %Ticket{}}
   """
   def delete_ticket(%Ticket{} = ticket) do
-    repo().delete(ticket)
+    case repo().delete(ticket) do
+      {:ok, deleted} ->
+        Events.broadcast_ticket_deleted(deleted)
+        {:ok, deleted}
+
+      error ->
+        error
+    end
   end
 
   @doc """
@@ -465,7 +499,8 @@ defmodule PhoenixKitCustomerSupport do
 
   - `opts` - Options
     - `:user_uuid` - Filter by customer (ticket creator)
-    - `:assigned_to_uuid` - Filter by assigned handler
+    - `:assigned_to_uuid` - Filter by assigned handler; `:unassigned` for
+      tickets nobody is assigned to (`nil` means "no filter")
     - `:status` - Filter by status (open/in_progress/resolved/closed)
     - `:search` - Search in title and description
     - `:page` - Page number (default: 1)
@@ -480,40 +515,58 @@ defmodule PhoenixKitCustomerSupport do
       iex> list_tickets()
       [%Ticket{}, ...]
 
-      iex> list_tickets(status: "open", assigned_to_uuid: nil)
+      iex> list_tickets(status: "open", assigned_to_uuid: :unassigned)
       [%Ticket{}, ...]
   """
   def list_tickets(opts \\ []) do
-    user_uuid = Keyword.get(opts, :user_uuid)
-    assigned_to_uuid = Keyword.get(opts, :assigned_to_uuid)
-    status = Keyword.get(opts, :status)
-    search = Keyword.get(opts, :search)
     preloads = Keyword.get(opts, :preload, [])
     page = Keyword.get(opts, :page, 1)
     per_page = Keyword.get(opts, :per_page, 20)
 
-    Ticket
-    |> maybe_filter_by_user(user_uuid)
-    |> maybe_filter_by_assigned_to(assigned_to_uuid)
-    |> maybe_filter_by_status(status)
-    |> maybe_search_tickets(search)
-    |> then(fn query ->
-      if Keyword.get(opts, :include_unverified_guests, false),
-        do: query,
-        else: exclude_unverified_guests(query)
-    end)
-    |> order_by([t], desc: t.inserted_at)
+    opts
+    |> filtered_tickets_query()
+    # `inserted_at` has second precision: the uuid breaks ties, so tickets
+    # created in the same second keep one order from page to page.
+    |> order_by([t], desc: t.inserted_at, desc: t.uuid)
     |> paginate(page, per_page)
     |> repo().all()
     |> repo().preload(preloads)
   end
 
   @doc """
+  Counts the tickets `list_tickets/1` would return over all pages: the same
+  `:user_uuid`, `:assigned_to_uuid`, `:status`, `:search` and
+  `:include_unverified_guests` filters; paging and preload options are ignored.
+
+  ## Examples
+
+      iex> count_tickets(status: "open", search: "refund")
+      3
+  """
+  def count_tickets(opts \\ []) do
+    opts
+    |> filtered_tickets_query()
+    |> repo().aggregate(:count, :uuid)
+  end
+
+  defp filtered_tickets_query(opts) do
+    Ticket
+    |> maybe_filter_by_user(Keyword.get(opts, :user_uuid))
+    |> maybe_filter_by_assigned_to(Keyword.get(opts, :assigned_to_uuid))
+    |> maybe_filter_by_status(Keyword.get(opts, :status))
+    |> maybe_search_tickets(Keyword.get(opts, :search))
+    |> then(fn query ->
+      if Keyword.get(opts, :include_unverified_guests, false),
+        do: query,
+        else: exclude_unverified_guests(query)
+    end)
+  end
+
+  @doc """
   Lists unassigned tickets (where assigned_to_uuid is nil).
   """
   def list_unassigned_tickets(opts \\ []) do
-    opts = Keyword.put(opts, :assigned_to_uuid, nil)
-    list_tickets(opts)
+    list_tickets(Keyword.put(opts, :assigned_to_uuid, :unassigned))
   end
 
   @doc """
@@ -552,46 +605,108 @@ defmodule PhoenixKitCustomerSupport do
   """
   def assign_ticket(%Ticket{} = ticket, handler_uuid, changed_by)
       when is_binary(handler_uuid) do
-    changed_by_uuid = get_user_uuid(changed_by)
-    old_assignee_uuid = ticket.assigned_to_uuid
+    commit_and_broadcast(fn -> do_assign(ticket, handler_uuid, changed_by) end)
+  end
 
-    repo().transaction(fn ->
-      attrs = %{assigned_to_uuid: handler_uuid}
+  # Decided on the row as it is now: the caller's copy may be from before
+  # another staff member closed or reassigned the ticket.
+  defp do_assign(ticket, handler_uuid, changed_by) do
+    current = lock_current(ticket)
+    old_assignee_uuid = current.assigned_to_uuid
 
-      # If ticket is open, move to in_progress
-      {attrs, new_status} =
-        if ticket.status == "open" do
-          {Map.put(attrs, :status, "in_progress"), "in_progress"}
-        else
-          {attrs, nil}
+    # An open ticket moves to in_progress. The history row encodes that as
+    # from→to; otherwise from == to, which the template renders as a pure
+    # assignment event.
+    new_status = if current.status == "open", do: "in_progress", else: current.status
+
+    with {:ok, updated} <-
+           write_ticket(current, %{assigned_to_uuid: handler_uuid, status: new_status}) do
+      create_status_history(
+        current.uuid,
+        get_user_uuid(changed_by),
+        current.status,
+        new_status,
+        "Assigned to #{describe_user(handler_uuid)}"
+      )
+
+      {:ok, updated,
+       [
+         fn -> Events.broadcast_ticket_updated(updated) end,
+         fn -> Events.broadcast_ticket_assigned(updated, old_assignee_uuid, handler_uuid) end
+       ]}
+    end
+  end
+
+  # A row that is gone falls back to the caller's copy, whose update then
+  # raises `Ecto.StaleEntryError` like any other write to a deleted ticket.
+  defp lock_current(%Ticket{uuid: uuid} = ticket) do
+    repo().one(from(t in Ticket, where: t.uuid == ^uuid, lock: "FOR UPDATE")) || ticket
+  end
+
+  @doc """
+  The staff Edit form's save: updates the title and description and applies
+  an assignee change in one transaction, so a refused assignment leaves
+  nothing half-saved. `assignee` is the selected uuid, `""` for
+  Unassigned, or `nil` to leave the assignee alone; an unchanged assignee
+  writes no history. The assignee goes through `assign_ticket/3` /
+  `unassign_ticket/2`, so the change is recorded in the status history. The
+  status is never taken from here (`attrs` other than title and
+  description are ignored).
+  """
+  def edit_ticket(%Ticket{} = ticket, attrs, assignee, changed_by) do
+    content = attrs |> ensure_string_keys() |> Map.take(["title", "description"])
+
+    commit_and_broadcast(fn ->
+      with {:ok, updated} <- write_ticket(ticket, content) do
+        case change_assignee(updated, assignee, changed_by) do
+          :unchanged -> {:ok, updated, [fn -> Events.broadcast_ticket_updated(updated) end]}
+          result -> result
         end
-
-      case update_ticket(ticket, attrs) do
-        {:ok, updated_ticket} ->
-          handler_label = describe_user(handler_uuid)
-
-          # Always log the assignment in status history. If status also changed,
-          # encode the transition as from→to; otherwise from == to so the template
-          # can render it as a pure assignment event.
-          {from_status, to_status} =
-            if new_status, do: {ticket.status, new_status}, else: {ticket.status, ticket.status}
-
-          create_status_history(
-            ticket.uuid,
-            changed_by_uuid,
-            from_status,
-            to_status,
-            "Assigned to #{handler_label}"
-          )
-
-          Events.broadcast_ticket_assigned(updated_ticket, old_assignee_uuid, handler_uuid)
-
-          updated_ticket
-
-        {:error, changeset} ->
-          repo().rollback(changeset)
       end
     end)
+  end
+
+  # Compared with the assignee the form was opened with: a form that left it
+  # alone does not undo a reassignment made meanwhile.
+  defp change_assignee(ticket, "", actor) when not is_nil(ticket.assigned_to_uuid),
+    do: do_unassign(ticket, actor)
+
+  defp change_assignee(ticket, uuid, actor)
+       when is_binary(uuid) and uuid != "" and uuid != ticket.assigned_to_uuid,
+       do: do_assign(ticket, uuid, actor)
+
+  defp change_assignee(_ticket, _assignee, _actor), do: :unchanged
+
+  @doc """
+  Removes a ticket's assignee, recorded in the status history like an
+  assignment (`from == to`, note "Unassigned") and broadcast as
+  `{:ticket_assigned, ticket, old_assignee_uuid, nil}`. The status is left
+  as it is. An unassigned ticket is returned unchanged.
+  """
+  def unassign_ticket(%Ticket{assigned_to_uuid: nil} = ticket, _changed_by), do: {:ok, ticket}
+
+  def unassign_ticket(%Ticket{} = ticket, changed_by) do
+    commit_and_broadcast(fn -> do_unassign(ticket, changed_by) end)
+  end
+
+  defp do_unassign(ticket, changed_by) do
+    current = lock_current(ticket)
+
+    with {:ok, updated} <- write_ticket(current, %{assigned_to_uuid: nil}) do
+      create_status_history(
+        current.uuid,
+        get_user_uuid(changed_by),
+        current.status,
+        current.status,
+        "Unassigned"
+      )
+
+      {:ok, updated,
+       [
+         fn -> Events.broadcast_ticket_updated(updated) end,
+         fn -> Events.broadcast_ticket_assigned(updated, current.assigned_to_uuid, nil) end
+       ]}
+    end
   end
 
   defp describe_user(user_uuid) when is_binary(user_uuid) do
@@ -681,7 +796,7 @@ defmodule PhoenixKitCustomerSupport do
     old_status = ticket.status
 
     if Ticket.valid_transition?(old_status, new_status) do
-      repo().transaction(fn ->
+      commit_and_broadcast(fn ->
         attrs = %{status: new_status}
 
         attrs =
@@ -699,16 +814,11 @@ defmodule PhoenixKitCustomerSupport do
               attrs
           end
 
-        case ticket
-             |> Ticket.changeset(attrs)
-             |> repo().update() do
-          {:ok, updated_ticket} ->
-            create_status_history(ticket.uuid, changed_by_uuid, old_status, new_status, reason)
-            Events.broadcast_ticket_status_changed(updated_ticket, old_status, new_status)
-            updated_ticket
+        with {:ok, updated} <- write_ticket(ticket, attrs) do
+          create_status_history(ticket.uuid, changed_by_uuid, old_status, new_status, reason)
 
-          {:error, changeset} ->
-            repo().rollback(changeset)
+          {:ok, updated,
+           [fn -> Events.broadcast_ticket_status_changed(updated, old_status, new_status) end]}
         end
       end)
     else
@@ -740,13 +850,16 @@ defmodule PhoenixKitCustomerSupport do
   - `ticket_uuid` - ID of the ticket
   - `user_uuid` - ID of the commenter
   - `attrs` - Comment attributes (content, optional parent_id)
+  - `opts` - `as_customer: true` for the ticket's own customer: under the
+    ticket's row lock, refuses with `{:error, :closed}` on a closed ticket
+    and `{:error, :not_found}` when the ticket is gone or not theirs
 
   ## Examples
 
       iex> create_comment(ticket.uuid, user_uuid, %{content: "Thanks for looking into this!"})
       {:ok, %TicketComment{}}
   """
-  def create_comment(ticket_uuid, user_uuid, attrs) when is_binary(user_uuid) do
+  def create_comment(ticket_uuid, user_uuid, attrs, opts \\ []) when is_binary(user_uuid) do
     attrs =
       attrs
       |> ensure_string_keys()
@@ -757,6 +870,9 @@ defmodule PhoenixKitCustomerSupport do
     attrs = maybe_calculate_depth(attrs)
 
     repo().transaction(fn ->
+      if Keyword.get(opts, :as_customer, false),
+        do: check_customer_can_comment!(ticket_uuid, user_uuid)
+
       case %TicketComment{}
            |> TicketComment.changeset(attrs)
            |> repo().insert() do
@@ -780,6 +896,18 @@ defmodule PhoenixKitCustomerSupport do
 
       error ->
         error
+    end
+  end
+
+  # Under the ticket's row lock, so a close committed by staff while the
+  # customer's page was open is seen (the guest path re-reads the same way).
+  defp check_customer_can_comment!(ticket_uuid, user_uuid) do
+    case repo().one(from(t in Ticket, where: t.uuid == ^ticket_uuid, lock: "FOR UPDATE")) do
+      %Ticket{user_uuid: ^user_uuid} = ticket ->
+        unless Ticket.can_comment?(ticket), do: repo().rollback(:closed)
+
+      _ ->
+        repo().rollback(:not_found)
     end
   end
 
@@ -858,6 +986,19 @@ defmodule PhoenixKitCustomerSupport do
     TicketComment
     |> repo().get!(id)
     |> repo().preload(preloads)
+  end
+
+  @doc """
+  Gets a comment of the given ticket. Returns nil when there is no such
+  comment, when it belongs to another ticket, or when the id is not a UUID.
+  """
+  def get_ticket_comment(ticket_uuid, comment_uuid) do
+    with {:ok, ticket_uuid} <- Ecto.UUID.cast(ticket_uuid),
+         {:ok, comment_uuid} <- Ecto.UUID.cast(comment_uuid) do
+      repo().get_by(TicketComment, uuid: comment_uuid, ticket_uuid: ticket_uuid)
+    else
+      _ -> nil
+    end
   end
 
   @doc """
@@ -982,12 +1123,26 @@ defmodule PhoenixKitCustomerSupport do
   end
 
   @doc """
-  Removes an attachment.
+  Removes an attachment. Returns `{:error, :not_found}` when it is already
+  gone or the id is not a UUID.
+
+  ## Options
+
+    * `:ticket_uuid` - remove it only if it is attached to this ticket
+      (directly, not through a comment)
   """
-  def remove_attachment(attachment_uuid) do
-    attachment = repo().get!(TicketAttachment, attachment_uuid)
-    repo().delete(attachment)
+  def remove_attachment(attachment_uuid, opts \\ []) do
+    with {:ok, uuid} <- Ecto.UUID.cast(attachment_uuid),
+         %TicketAttachment{} = attachment <- repo().get(TicketAttachment, uuid),
+         true <- attachment_of_ticket?(attachment, Keyword.get(opts, :ticket_uuid)) do
+      repo().delete(attachment)
+    else
+      _ -> {:error, :not_found}
+    end
   end
+
+  defp attachment_of_ticket?(_attachment, nil), do: true
+  defp attachment_of_ticket?(attachment, ticket_uuid), do: attachment.ticket_uuid == ticket_uuid
 
   @doc """
   Lists attachments for a ticket.
@@ -1062,7 +1217,7 @@ defmodule PhoenixKitCustomerSupport do
   """
   def get_stats do
     %{
-      total: count_tickets(),
+      total: count_all_tickets(),
       open: count_tickets_by_status("open"),
       in_progress: count_tickets_by_status("in_progress"),
       resolved: count_tickets_by_status("resolved"),

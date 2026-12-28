@@ -109,12 +109,15 @@ defmodule PhoenixKitCustomerSupport.Web.PerPageSettingTest do
   end
 
   describe "the settings page" do
-    for {stored, rows} <- @usable ++ @unusable, rows in [10, 20, 50, 100] do
+    for {stored, rows} <- @usable ++ @unusable do
       test "selects #{rows} when #{inspect(stored)} is stored", %{conn: conn} do
         store(unquote(stored))
 
         {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
 
+        # A size the page does not offer by itself (25) is listed too: the
+        # browser would otherwise show the first option as the current one,
+        # and choosing that one would send nothing.
         assert has_element?(
                  view,
                  "select[name='per_page'] option[value='#{unquote(rows)}'][selected]"
@@ -122,9 +125,28 @@ defmodule PhoenixKitCustomerSupport.Web.PerPageSettingTest do
       end
     end
 
-    test "opens with a usable size outside its own choices", %{conn: conn} do
-      store("25")
-      assert {:ok, _view, _html} = live(conn, "/admin/settings/customer-support")
+    # A browser sends `phx-change` for a control only from inside a form
+    # ("form events require the input to be inside a form"), so the test goes
+    # through the form, not through the select.
+    test "saves the chosen size through its form", %{conn: conn} do
+      store("abc")
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+
+      view
+      |> form("#customer-support-per-page-form", %{"per_page" => "50"})
+      |> render_change()
+
+      assert Settings.get_setting(@key) == "50"
+      assert has_element?(view, "#flash-info")
+      assert has_element?(view, "select[name='per_page'] option[value='50'][selected]")
+    end
+
+    # The choice is saved as it is made, so a reconnecting page has nothing
+    # to send again.
+    test "does not resend the size when the page reconnects", %{conn: conn} do
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+
+      assert has_element?(view, "#customer-support-per-page-form[phx-auto-recover='ignore']")
     end
   end
 

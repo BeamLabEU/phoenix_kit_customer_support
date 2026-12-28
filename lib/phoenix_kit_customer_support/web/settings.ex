@@ -144,6 +144,14 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
   # entry reads as a `system` change by nobody.
   defp history_opts(socket), do: [actor_uuid: Actor.uuid(socket), source: "settings"]
 
+  # The offered sizes, plus the one in use when it is another (a value set
+  # outside this page): the select has to show what the lists really do.
+  defp per_page_options(current) do
+    [current | Enum.map(@per_page_choices, &String.to_integer/1)]
+    |> Enum.uniq()
+    |> Enum.sort()
+  end
+
   # One whole sentence per state, so each translates as a unit.
   defp internal_notes_message(true), do: gettext("Internal notes turned on")
   defp internal_notes_message(false), do: gettext("Internal notes turned off")

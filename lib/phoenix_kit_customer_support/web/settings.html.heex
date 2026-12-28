@@ -41,23 +41,26 @@
           <.icon name="hero-cog-6-tooth" class="w-6 h-6" /> {gettext("Module Configuration")}
         </h2>
 
-        <%!-- Per Page --%>
-        <div class="fieldset">
-          <label class="label">
+        <%!-- Per Page. The form is what makes the choice reach the server: a
+             browser sends `phx-change` for a control only from inside one.
+             It saves as it is made, so a reconnect has nothing to resend. --%>
+        <form
+          id="customer-support-per-page-form"
+          phx-change="update_per_page"
+          phx-auto-recover="ignore"
+          class="fieldset"
+        >
+          <label class="label" for="customer-support-per-page">
             <span class="fieldset-legend font-medium">{gettext("Tickets Per Page")}</span>
           </label>
-          <label class="select w-full max-w-xs">
-            <select
-              phx-change="update_per_page"
-              name="per_page"
-            >
-              <option value="10" selected={@per_page == 10}>10</option>
-              <option value="20" selected={@per_page == 20}>20</option>
-              <option value="50" selected={@per_page == 50}>50</option>
-              <option value="100" selected={@per_page == 100}>100</option>
-            </select>
-          </label>
-        </div>
+          <.select
+            id="customer-support-per-page"
+            name="per_page"
+            value={@per_page}
+            options={per_page_options(@per_page)}
+            class="max-w-xs"
+          />
+        </form>
       </div>
     </div>
 

@@ -214,16 +214,16 @@
                 end
               }
               class="select-sm max-w-xs"
+              errors={
+                if is_binary(@unconfirmed_cleanup_days),
+                  do: [
+                    gettext(
+                      "The stored period is not a whole number, so the cleanup does not run. Choose a period."
+                    )
+                  ],
+                  else: []
+              }
             />
-            <p
-              :if={is_binary(@unconfirmed_cleanup_days)}
-              id="unconfirmed-cleanup-invalid-period"
-              class="text-sm text-warning mt-1"
-            >
-              {gettext(
-                "The stored period is not a whole number, so the cleanup does not run. Choose a period."
-              )}
-            </p>
           </form>
         </div>
       </div>

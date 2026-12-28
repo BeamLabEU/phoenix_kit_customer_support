@@ -77,11 +77,11 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequests do
 
   @doc """
   The cleanup age in days: the stored setting, #{@default_days} when unset or
-  unreadable, never fewer than #{@min_days} and never more than #{@max_days}.
+  empty, never fewer than #{@min_days} and never more than #{@max_days}.
 
-  For a stored value that is not a whole number it returns #{@default_days} too,
-  for display only: the cleanup does not run on such a value, and nothing may be
-  deleted by that number.
+  It also returns #{@default_days} for a stored value that is not a whole number
+  and for a setting that cannot be read. That number is for display only: the
+  cleanup does not run in either case, and nothing may be deleted by it.
   """
   @spec cleanup_days() :: pos_integer()
   def cleanup_days do

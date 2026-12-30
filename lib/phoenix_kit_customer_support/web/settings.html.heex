@@ -44,7 +44,7 @@
         <%!-- Per Page --%>
         <div class="fieldset">
           <label class="label" for={"per-page#{@redraw}"}>
-            <span class="fieldset-legend font-medium">{gettext("Tickets Per Page")}</span>
+            <span class="fieldset-legend font-medium">{gettext("Tickets per page")}</span>
           </label>
           <%!-- LiveView sends a change event only from inside a form. `shown`
                serves the reconnect: see the recovery events. --%>
@@ -126,7 +126,7 @@
               phx-click="toggle_allow_reopen"
             />
             <div class="min-w-0">
-              <span class="fieldset-legend font-medium">{gettext("Allow Reopening Tickets")}</span>
+              <span class="fieldset-legend font-medium">{gettext("Allow reopening tickets")}</span>
               <p class="text-sm text-base-content/50">
                 {gettext("Allow resolved or closed tickets to be reopened")}
               </p>

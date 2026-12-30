@@ -30,7 +30,7 @@
               {cs_gettext("Resolved")}
             </option>
             <option value="closed" selected={@status_filter == "closed"}>
-              {gettext("Closed")}
+              {cs_gettext("Closed")}
             </option>
           </select>
         </label>
@@ -100,7 +100,7 @@
                   <% "resolved" -> %>
                     <span class="badge badge-success">{cs_gettext("Resolved")}</span>
                   <% "closed" -> %>
-                    <span class="badge">{gettext("Closed")}</span>
+                    <span class="badge">{cs_gettext("Closed")}</span>
                 <% end %>
               </div>
             </div>

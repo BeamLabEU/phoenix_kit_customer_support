@@ -92,38 +92,24 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
     content = Map.get(params, "content", "") |> String.trim()
     is_internal = Map.get(params, "is_internal", "false") == "true"
 
-    if content == "" do
-      {:noreply, put_flash(socket, :error, cs_gettext("Comment cannot be empty"))}
-    else
-      result =
-        if is_internal do
-          PhoenixKitCustomerSupport.create_internal_note(ticket.uuid, current_user.uuid, %{
-            content: content
-          })
-        else
-          PhoenixKitCustomerSupport.create_comment(ticket.uuid, current_user.uuid, %{
-            content: content
-          })
-        end
+    cond do
+      content == "" ->
+        {:noreply, put_flash(socket, :error, cs_gettext("Comment cannot be empty"))}
 
-      case result do
-        {:ok, _comment} ->
-          {:noreply,
-           socket
-           |> put_flash(
-             :info,
-             if(is_internal,
-               do: cs_gettext("Internal note added"),
-               else: cs_gettext("Comment added")
-             )
+      # A public reply could not be emailed to a sender who never confirmed:
+      # the form is disabled, and a stale page is refused here too.
+      not is_internal and unconfirmed_guest?(ticket) ->
+        {:noreply,
+         put_flash(
+           socket,
+           :error,
+           cs_gettext(
+             "Confirm the request before replying: the sender has not confirmed their email."
            )
-           |> assign(if(is_internal, do: :note_draft, else: :comment_draft), "")
-           |> reload_ticket()
-           |> load_comments()}
+         )}
 
-        {:error, _} ->
-          {:noreply, put_flash(socket, :error, cs_gettext("Failed to add comment"))}
-      end
+      true ->
+        save_comment(socket, ticket, current_user, content, is_internal)
     end
   end
 
@@ -374,6 +360,38 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
   defp status_label("resolved"), do: cs_gettext("Resolved")
   defp status_label("closed"), do: cs_gettext("Closed")
   defp status_label(other), do: other
+
+  defp save_comment(socket, ticket, current_user, content, is_internal) do
+    result =
+      if is_internal do
+        PhoenixKitCustomerSupport.create_internal_note(ticket.uuid, current_user.uuid, %{
+          content: content
+        })
+      else
+        PhoenixKitCustomerSupport.create_comment(ticket.uuid, current_user.uuid, %{
+          content: content
+        })
+      end
+
+    case result do
+      {:ok, _comment} ->
+        {:noreply,
+         socket
+         |> put_flash(
+           :info,
+           if(is_internal,
+             do: cs_gettext("Internal note added"),
+             else: cs_gettext("Comment added")
+           )
+         )
+         |> assign(if(is_internal, do: :note_draft, else: :comment_draft), "")
+         |> reload_ticket()
+         |> load_comments()}
+
+      {:error, _} ->
+        {:noreply, put_flash(socket, :error, cs_gettext("Failed to add comment"))}
+    end
+  end
 
   # A guest request whose sender never opened the emailed link: a public
   # reply on it is not mailed (`GuestRequests.notify_reply/2`).

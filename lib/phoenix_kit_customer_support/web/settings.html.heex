@@ -227,6 +227,17 @@
               }
             />
             <input type="hidden" name="shown" value={@unconfirmed_cleanup_days} />
+            <p
+              :if={is_integer(@unconfirmed_cleanup_days) and @link_max_days > @unconfirmed_cleanup_days}
+              id="unconfirmed-cleanup-link-note"
+              class="text-sm text-base-content/60 mt-2 whitespace-normal"
+            >
+              {ngettext(
+                "Confirmation links on this site last %{count} day, so a request is kept at least that long, until its link can no longer be opened.",
+                "Confirmation links on this site last %{count} days, so a request is kept at least that long, until its link can no longer be opened.",
+                @link_max_days
+              )}
+            </p>
           </form>
         </div>
       </div>

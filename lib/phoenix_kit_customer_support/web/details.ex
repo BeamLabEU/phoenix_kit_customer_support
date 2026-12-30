@@ -85,6 +85,10 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
     {:noreply, assign(socket, draft, content)}
   end
 
+  # A disabled field is not sent: after a reconnect the closed reply form is
+  # recovered without its text.
+  def handle_event("draft_changed", _params, socket), do: {:noreply, socket}
+
   @impl true
   def handle_event("add_comment", %{"comment" => params}, socket) do
     ticket = socket.assigns.ticket

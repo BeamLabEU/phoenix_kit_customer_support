@@ -385,6 +385,21 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
       refute has_element?(view, "#public-comment-form textarea[disabled]")
       {:ok, _} = Settings.update_boolean_setting("customer_support_attachments_enabled", true)
     end
+
+    # A browser leaves a disabled field out of what it sends, so after a
+    # reconnect LiveView recovers the closed reply form without its text.
+    test "recovering the closed reply form keeps the page and the note draft", %{conn: conn} do
+      ticket = guest_request()
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
+
+      render_hook(view, "draft_changed", %{
+        "comment" => %{"content" => "Half a note", "is_internal" => "true"}
+      })
+
+      render_hook(view, "draft_changed", %{"comment" => %{"is_internal" => "false"}})
+
+      assert has_element?(view, "#internal-note-form textarea", "Half a note")
+    end
   end
 
   describe "cleanup period and link lifetime" do

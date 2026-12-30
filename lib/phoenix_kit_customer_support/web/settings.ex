@@ -23,9 +23,17 @@ defmodule PhoenixKitCustomerSupport.Web.Settings do
       |> assign(:page_title, gettext("Customer Support Settings"))
       |> assign(:current_user, current_user)
       |> assign(:redraw, nil)
+      |> assign(:link_max_days, link_max_days())
       |> load_settings()
 
     {:ok, socket}
+  end
+
+  # How long a guest's confirmation link lasts, in whole days. The cleanup
+  # never deletes a request whose link may still be opened, so a longer link
+  # lifetime outlasts a shorter period chosen on the page.
+  defp link_max_days do
+    div(PhoenixKitCustomerSupport.GuestRequests.link_max_age() + 86_399, 86_400)
   end
 
   @impl true

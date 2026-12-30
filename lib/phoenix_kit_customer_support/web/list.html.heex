@@ -73,7 +73,7 @@
       rounded="xl"
       color="neutral"
       value={@stats.closed}
-      title={gettext("Closed")}
+      title={cs_gettext("Closed")}
       subtitle={cs_gettext("No further action")}
     >
       <:icon>
@@ -183,7 +183,7 @@
                     {cs_gettext("Resolved")}
                   </option>
                   <option value="closed" selected={@status_filter == "closed"}>
-                    {gettext("Closed")}
+                    {cs_gettext("Closed")}
                   </option>
                 </select>
               </label>
@@ -218,7 +218,7 @@
                     {cs_gettext("Resolved")}
                   </span>
                 <% "closed" -> %>
-                  <span class="badge whitespace-nowrap shrink-0">{gettext("Closed")}</span>
+                  <span class="badge whitespace-nowrap shrink-0">{cs_gettext("Closed")}</span>
               <% end %>
             </div>
           </:card_header>
@@ -362,7 +362,7 @@
                         {cs_gettext("Resolved")}
                       </span>
                     <% "closed" -> %>
-                      <span class="badge whitespace-nowrap">{gettext("Closed")}</span>
+                      <span class="badge whitespace-nowrap">{cs_gettext("Closed")}</span>
                   <% end %>
                 </.table_default_cell>
                 <.table_default_cell class="text-sm text-base-content/70">

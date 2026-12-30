@@ -412,6 +412,8 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
 
       refute has_element?(view, "#add-comment-form")
       assert has_element?(view, "#ticket-closed-note")
+      # It cannot be reopened from here: the note points to a new ticket.
+      assert has_element?(view, "#ticket-closed-note #ticket-closed-new-ticket")
     end
 
     test "a comment sent after staff closed the ticket is refused", %{conn: conn, me: me} do

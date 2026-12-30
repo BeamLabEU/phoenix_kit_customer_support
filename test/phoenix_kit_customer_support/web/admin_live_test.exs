@@ -364,6 +364,74 @@ defmodule PhoenixKitCustomerSupport.Web.AdminLiveTest do
     end
   end
 
+  describe "replies on an unconfirmed request" do
+    test "the public reply box is closed and a sent reply is refused", %{conn: conn} do
+      {:ok, _} = Settings.update_boolean_setting("customer_support_attachments_enabled", false)
+      ticket = guest_request()
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
+
+      assert has_element?(view, "#public-comment-form textarea[disabled]")
+      assert has_element?(view, "#public-comment-form button[type='submit'][disabled]")
+
+      # A page drawn before the form was closed still sends the event.
+      render_submit(view, "add_comment", %{
+        "comment" => %{"content" => "Hello", "is_internal" => "false"}
+      })
+
+      assert has_element?(view, "#flash-error")
+      assert PhoenixKitCustomerSupport.list_all_comments(ticket.uuid) == []
+
+      {:ok, _} = UnconfirmedRequests.confirm(ticket)
+      refute has_element?(view, "#public-comment-form textarea[disabled]")
+      {:ok, _} = Settings.update_boolean_setting("customer_support_attachments_enabled", true)
+    end
+
+    # A browser leaves a disabled field out of what it sends, so after a
+    # reconnect LiveView recovers the closed reply form without its text.
+    test "recovering the closed reply form keeps the page and the note draft", %{conn: conn} do
+      ticket = guest_request()
+      {:ok, view, _html} = live(conn, "/admin/customer-support/tickets/#{ticket.uuid}")
+
+      render_hook(view, "draft_changed", %{
+        "comment" => %{"content" => "Half a note", "is_internal" => "true"}
+      })
+
+      render_hook(view, "draft_changed", %{"comment" => %{"is_internal" => "false"}})
+
+      assert has_element?(view, "#internal-note-form textarea", "Half a note")
+    end
+  end
+
+  describe "cleanup period and link lifetime" do
+    setup do
+      {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)
+      store_period("30")
+      old = Application.get_env(:phoenix_kit_customer_support, :guest_link_max_age)
+
+      on_exit(fn ->
+        if old,
+          do: Application.put_env(:phoenix_kit_customer_support, :guest_link_max_age, old),
+          else: Application.delete_env(:phoenix_kit_customer_support, :guest_link_max_age)
+      end)
+
+      :ok
+    end
+
+    test "a link lifetime longer than the period is named on the page", %{conn: conn} do
+      Application.put_env(:phoenix_kit_customer_support, :guest_link_max_age, 60 * 86_400)
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+
+      assert has_element?(view, "#unconfirmed-cleanup-link-note", "60 days")
+    end
+
+    test "no note when the period outlasts the links", %{conn: conn} do
+      Application.put_env(:phoenix_kit_customer_support, :guest_link_max_age, 7 * 86_400)
+      {:ok, view, _html} = live(conn, "/admin/settings/customer-support")
+
+      refute has_element?(view, "#unconfirmed-cleanup-link-note")
+    end
+  end
+
   describe "settings after a lost connection" do
     setup do
       {:ok, _} = Settings.update_boolean_setting(UnconfirmedRequests.cleanup_enabled_key(), true)

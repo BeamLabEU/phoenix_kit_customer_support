@@ -184,7 +184,7 @@
             <.icon name="hero-envelope" class="w-5 h-5" />
             <span>
               {cs_gettext(
-                "The sender has not confirmed this email address, so a reply written here is not emailed to them. Confirm the request in the Unconfirmed view of the ticket list first; replies written before that are not sent afterwards."
+                "The sender has not confirmed this email address, so a reply could not be emailed to them. Replies open once the request is confirmed: confirm it in the Unconfirmed view of the ticket list."
               )}
             </span>
           </div>
@@ -196,9 +196,10 @@
               rows="3"
               placeholder={cs_gettext("Write a public reply...")}
               phx-debounce="300"
+              disabled={unconfirmed_guest?(@ticket)}
             >{@comment_draft}</textarea>
             <div class="flex justify-end">
-              <button type="submit" class="btn btn-primary">
+              <button type="submit" class="btn btn-primary" disabled={unconfirmed_guest?(@ticket)}>
                 {cs_gettext("Add Comment")}
               </button>
             </div>
@@ -326,7 +327,7 @@
                     {cs_gettext("Resolved")}
                   </span>
                 <% "closed" -> %>
-                  <span class="badge badge-lg h-auto">{gettext("Closed")}</span>
+                  <span class="badge badge-lg h-auto">{cs_gettext("Closed")}</span>
               <% end %>
             </div>
           </div>

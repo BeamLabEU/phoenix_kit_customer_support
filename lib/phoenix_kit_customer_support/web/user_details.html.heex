@@ -39,7 +39,7 @@
                 <% "resolved" -> %>
                   <span class="badge badge-success badge-lg h-auto">{cs_gettext("Resolved")}</span>
                 <% "closed" -> %>
-                  <span class="badge badge-lg h-auto">{gettext("Closed")}</span>
+                  <span class="badge badge-lg h-auto">{cs_gettext("Closed")}</span>
               <% end %>
             </div>
           </div>
@@ -148,7 +148,14 @@
 
           <%!-- Add Comment Form (a closed ticket takes no more comments) --%>
           <p :if={not Ticket.can_comment?(@ticket)} id="ticket-closed-note" class="text-sm text-base-content/60">
-            {cs_gettext("This ticket is closed and no longer takes replies.")}
+            {cs_gettext("This ticket is closed and no longer takes replies. To follow up, open a new ticket.")}
+            <.link
+              navigate={PhoenixKitCustomerSupport.Paths.user_new_ticket_path()}
+              id="ticket-closed-new-ticket"
+              class="link link-primary"
+            >
+              {cs_gettext("Create New Ticket")}
+            </.link>
           </p>
           <form
             :if={Ticket.can_comment?(@ticket)}
@@ -287,7 +294,7 @@
                 <% "resolved" -> %>
                   <span class="badge badge-success">{cs_gettext("Resolved")}</span>
                 <% "closed" -> %>
-                  <span class="badge">{gettext("Closed")}</span>
+                  <span class="badge">{cs_gettext("Closed")}</span>
               <% end %>
             </div>
           </div>

@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.7.1 - 2026-12-30
+
+No migration.
+
+### Changed
+
+- **An unconfirmed request takes no public replies.** Such a reply could never be emailed to the sender. The reply box on the staff page opens once the request is confirmed; internal notes work as before. `create_comment/4` itself is unchanged.
+- **The settings page names the lifetime of confirmation links** when it is longer than the chosen cleanup period, since requests are kept at least that long.
+- A closed ticket's note tells the customer to open a new ticket, with a link.
+- Settings labels are in sentence case, and "Closed" is translated by this module everywhere, like the other statuses.
+
+### Fixed
+
+- **The automatic cleanup could delete too early.** It now reads its switches and period from the database, not the settings cache, right before deleting. If they cannot be read, or the period is not a whole number, it deletes nothing and logs a warning; before, that meant the 90-day default. The period is capped at 36,500 days. New function: `UnconfirmedRequests.cleanup_period/0`.
+- **The settings page could overwrite the cleanup period.** A stored period outside the offered ones was shown as 30 days, and a reconnect saved what the page showed. The page now shows the stored value, and a reconnect saves only a choice made while disconnected.
+- **Tickets per page could not be changed on the settings page.**
+- A stored page size that is not a positive number no longer breaks the ticket lists and the settings page. It falls back to 20, and sizes are capped at 100.
+- The explanations on the settings page wrap instead of widening the page on a phone.
+
 ## 0.7.0 - 2026-12-28
 
 No migration. Run `mix phoenix_kit.update` when upgrading, so that the daily cleanup job is written into the host's crontab. The job deletes nothing until an admin turns the cleanup on.

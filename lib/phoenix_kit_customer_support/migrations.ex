@@ -183,6 +183,7 @@ defmodule PhoenixKitCustomerSupport.Migrations do
 
   use Ecto.Migration
 
+  alias PhoenixKit.Migrations.ModuleChain
   alias PhoenixKit.Migrations.Postgres.Helpers
   alias PhoenixKitCustomerSupport.Ticket
   alias PhoenixKitCustomerSupport.TicketStatusHistory
@@ -203,6 +204,8 @@ defmodule PhoenixKitCustomerSupport.Migrations do
   # below shares this chain's version; none of them carry a marker of their
   # own.
   @version_table @tickets
+  # A namespaced marker; a table without one (or with a foreign comment) reads 0.
+  @marker [marker_prefix: @marker_prefix]
 
   @doc "The version this code expects the schema to be at."
   @spec current_version() :: pos_integer()
@@ -278,32 +281,21 @@ defmodule PhoenixKitCustomerSupport.Migrations do
   before making any change.
   """
   @spec migrated_version(keyword() | map()) :: non_neg_integer()
-  def migrated_version(opts \\ []) do
-    opts = with_defaults(opts, @initial_version)
-    read_version(repo(), opts.prefix)
-  end
+  def migrated_version(opts \\ []),
+    do: ModuleChain.migrated_version(@version_table, opts, @marker)
 
   @doc """
   Runtime-safe reader — the one `mix phoenix_kit.update` calls, from a Mix
   task with no migrator running, through PhoenixKit's configured repo
   instead of `Ecto.Migration`'s.
 
-  An invalid prefix is re-raised, matching core's own reader: `0` means
-  "not installed here", so reporting it for a bad prefix would tell the
-  operator something false and send the updater off to install a schema
-  over live data. Genuine unreachability still yields `0`, which is safe
-  only because `up/1` re-reads the version in migration context before
-  touching anything — a wrong `0` costs a redundant migration file, never
-  wrong DDL.
+  Read through core's `PhoenixKit.Migrations.ModuleChain`: `0` only when the
+  version table is confirmed absent (or carries no marker), and a raise, never a
+  guessed `0`, for an invalid prefix or a catalog that cannot be read.
   """
   @spec migrated_version_runtime(keyword() | map()) :: non_neg_integer()
-  def migrated_version_runtime(opts \\ []) do
-    opts = with_defaults(opts, @initial_version)
-    read_version(PhoenixKit.RepoHelper.repo(), opts.prefix)
-  rescue
-    e in ArgumentError -> reraise e, __STACKTRACE__
-    _ -> 0
-  end
+  def migrated_version_runtime(opts \\ []),
+    do: ModuleChain.migrated_version_runtime(@version_table, opts, @marker)
 
   @doc """
   The SQL `up/1` executes, as data — the testable single source. The
@@ -323,7 +315,7 @@ defmodule PhoenixKitCustomerSupport.Migrations do
 
   def up_statements(prefix, target) when is_integer(target) and target >= 0 do
     validate_target!(target)
-    prefix = validated_prefix(prefix)
+    prefix = ModuleChain.prefix!(prefix)
 
     if target == 0 do
       []
@@ -348,7 +340,7 @@ defmodule PhoenixKitCustomerSupport.Migrations do
 
   def down_statements(prefix, target) when is_integer(target) and target >= 0 do
     validate_target!(target)
-    prefix = validated_prefix(prefix)
+    prefix = ModuleChain.prefix!(prefix)
     qualified = Helpers.qualify_table(@version_table, prefix)
 
     if target > 0 do
@@ -689,58 +681,12 @@ defmodule PhoenixKitCustomerSupport.Migrations do
 
   defp with_defaults(opts, version) do
     opts = Enum.into(opts, %{})
-    prefix = validated_prefix(Map.get(opts, :prefix) || @default_prefix)
+    prefix = ModuleChain.prefix!(Map.get(opts, :prefix) || @default_prefix)
 
     opts
     |> Map.put(:prefix, prefix)
     |> Map.put_new(:version, version)
   end
-
-  defp read_version(repo, prefix) do
-    if table_exists?(repo, prefix) do
-      repo |> table_comment(prefix) |> parse_version()
-    else
-      0
-    end
-  end
-
-  defp table_exists?(repo, prefix) do
-    query = """
-    SELECT EXISTS (
-      SELECT FROM information_schema.tables
-      WHERE table_name = $1 AND table_schema = $2
-    )
-    """
-
-    case repo.query(query, [@version_table, prefix], log: false) do
-      {:ok, %{rows: [[exists?]]}} -> exists?
-      {:error, error} -> raise error
-    end
-  end
-
-  defp table_comment(repo, prefix) do
-    query = """
-    SELECT pg_catalog.obj_description(c.oid, 'pg_class')
-    FROM pg_class c
-    JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE c.relname = $1 AND n.nspname = $2
-    """
-
-    case repo.query(query, [@version_table, prefix], log: false) do
-      {:ok, %{rows: [[comment]]}} -> comment
-      {:ok, %{rows: []}} -> nil
-      {:error, error} -> raise error
-    end
-  end
-
-  defp parse_version(@marker_prefix <> n) do
-    case Integer.parse(n) do
-      {version, ""} when version >= 0 -> version
-      _ -> 0
-    end
-  end
-
-  defp parse_version(_), do: 0
 
   defp validate_target!(target) when target > @current_version do
     raise ArgumentError,
@@ -750,16 +696,4 @@ defmodule PhoenixKitCustomerSupport.Migrations do
   end
 
   defp validate_target!(_target), do: :ok
-
-  defp validated_prefix(prefix) do
-    if Code.ensure_loaded?(Helpers) and function_exported?(Helpers, :validate_prefix!, 1) do
-      Helpers.validate_prefix!(prefix)
-    else
-      unless is_binary(prefix) and prefix =~ ~r/^[a-z_][a-z0-9_]*$/ and byte_size(prefix) <= 20 do
-        raise ArgumentError, "invalid schema prefix: #{inspect(prefix)}"
-      end
-    end
-
-    prefix
-  end
 end

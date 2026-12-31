@@ -14,6 +14,7 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
   use PhoenixKitWeb, :live_view
 
   import PhoenixKitCustomerSupport.Web.CommentAttachments
+  import PhoenixKitCustomerSupport.Web.Components.TicketStatusBadge
   import PhoenixKitCustomerSupport.Web.ModuleGettext
 
   require Logger

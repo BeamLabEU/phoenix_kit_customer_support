@@ -56,23 +56,19 @@
       </div>
     <% else %>
       <%= if Enum.empty?(@tickets) do %>
-        <div class="text-center py-12 bg-base-100 rounded-lg shadow">
-          <.icon name="hero-ticket" class="h-16 w-16 mx-auto text-base-content/30 mb-4" />
-          <h3 class="text-lg font-medium mb-2">{cs_gettext("No tickets yet")}</h3>
-          <p class="text-base-content/70 mb-4">
-            <%= if @status_filter do %>
-              {cs_gettext("No tickets with this status. Try a different filter.")}
-            <% else %>
-              {cs_gettext("Create your first ticket to get help from our support team.")}
-            <% end %>
-          </p>
+        <.empty_state
+          icon="hero-ticket"
+          title={cs_gettext("No tickets yet")}
+          description={if(@status_filter, do: cs_gettext("No tickets with this status. Try a different filter."), else: cs_gettext("Create your first ticket to get help from our support team."))}
+          class="py-12"
+        >
           <.link
             navigate={PhoenixKit.Utils.Routes.path("/dashboard/customer-support/tickets/new")}
             class="btn btn-primary"
           >
             <.icon name="hero-plus" class="h-5 w-5" /> {cs_gettext("New Ticket")}
           </.link>
-        </div>
+        </.empty_state>
       <% else %>
         <%= for ticket <- @tickets do %>
           <.link
@@ -92,22 +88,13 @@
                 </p>
               </div>
               <div class="ml-4 flex-shrink-0">
-                <%= case ticket.status do %>
-                  <% "open" -> %>
-                    <span class="badge badge-info">{cs_pgettext("ticket status", "Open")}</span>
-                  <% "in_progress" -> %>
-                    <span class="badge badge-warning">{cs_gettext("In Progress")}</span>
-                  <% "resolved" -> %>
-                    <span class="badge badge-success">{cs_gettext("Resolved")}</span>
-                  <% "closed" -> %>
-                    <span class="badge">{cs_gettext("Closed")}</span>
-                <% end %>
+                <.ticket_status_badge status={ticket.status} size={:md} />
               </div>
             </div>
             <div class="flex items-center gap-4 mt-3 text-sm text-base-content/60">
               <span class="flex items-center gap-1">
                 <.icon name="hero-calendar" class="w-4 h-4" />
-                {Calendar.strftime(ticket.inserted_at, "%b %d, %Y")}
+                {PhoenixKit.Utils.Date.strftime(ticket.inserted_at, "%b %d, %Y")}
               </span>
               <span class="flex items-center gap-1">
                 <.icon name="hero-chat-bubble-left" class="w-4 h-4" />
@@ -126,26 +113,8 @@
 
         <%!-- Pagination --%>
         <%= if @total_pages > 1 do %>
-          <div class="flex justify-center items-center gap-2 py-4">
-            <button
-              phx-click="change_page"
-              phx-value-page={max(1, @page - 1)}
-              class={"btn btn-sm #{if @page == 1, do: "btn-disabled"}"}
-              disabled={@page == 1}
-            >
-              {gettext("Previous")}
-            </button>
-            <span class="text-sm">
-              {cs_gettext("Page %{page} of %{total}", page: @page, total: @total_pages)}
-            </span>
-            <button
-              phx-click="change_page"
-              phx-value-page={min(@total_pages, @page + 1)}
-              class={"btn btn-sm #{if @page == @total_pages, do: "btn-disabled"}"}
-              disabled={@page == @total_pages}
-            >
-              {gettext("Next")}
-            </button>
+          <div class="flex justify-center py-4">
+            <.pagination_controls page={@page} total_pages={@total_pages} on_page="change_page" />
           </div>
         <% end %>
       <% end %>

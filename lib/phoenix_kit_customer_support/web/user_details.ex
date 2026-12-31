@@ -16,6 +16,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserDetails do
   use PhoenixKitWeb, :live_view
 
   import PhoenixKitCustomerSupport.Web.CommentAttachments
+  import PhoenixKitCustomerSupport.Web.Components.TicketStatusBadge
   import PhoenixKitCustomerSupport.Web.ModuleGettext
 
   alias PhoenixKit.Settings

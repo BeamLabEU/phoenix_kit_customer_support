@@ -7,6 +7,7 @@ defmodule PhoenixKitCustomerSupport.Web.UserList do
   """
   use PhoenixKitWeb, :live_view
 
+  import PhoenixKitCustomerSupport.Web.Components.TicketStatusBadge
   import PhoenixKitCustomerSupport.Web.ModuleGettext
 
   alias PhoenixKit.Utils.Routes

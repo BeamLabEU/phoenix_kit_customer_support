@@ -145,7 +145,7 @@
                 },
                 %{
                   label: gettext("Created"),
-                  value: Calendar.strftime(ticket.inserted_at, "%b %d, %Y")
+                  value: PhoenixKit.Utils.Date.strftime(ticket.inserted_at, "%b %d, %Y")
                 }
               ]
             end
@@ -204,22 +204,7 @@
           <:card_header :let={ticket}>
             <div class="flex items-start justify-between gap-2">
               <div class="font-medium text-sm leading-snug">{ticket.title}</div>
-              <%= case ticket.status do %>
-                <% "open" -> %>
-                  <span class="badge badge-info whitespace-nowrap shrink-0">
-                    {cs_pgettext("ticket status", "Open")}
-                  </span>
-                <% "in_progress" -> %>
-                  <span class="badge badge-warning whitespace-nowrap shrink-0">
-                    {cs_gettext("In Progress")}
-                  </span>
-                <% "resolved" -> %>
-                  <span class="badge badge-success whitespace-nowrap shrink-0">
-                    {cs_gettext("Resolved")}
-                  </span>
-                <% "closed" -> %>
-                  <span class="badge whitespace-nowrap shrink-0">{cs_gettext("Closed")}</span>
-              <% end %>
+              <.ticket_status_badge status={ticket.status} size={:md} wrap={false} class="shrink-0" />
             </div>
           </:card_header>
 
@@ -296,22 +281,28 @@
           <.table_default_body>
             <%= if Enum.empty?(@tickets) do %>
               <.table_default_row hover={false}>
-                <.table_default_cell colspan={6} class="text-center py-12 text-base-content/70">
-                  <.icon name="hero-ticket" class="h-10 w-10 mx-auto text-base-content/30 mb-2" />
-                  <div class="font-medium">
-                    {if @view == "unconfirmed",
-                      do: cs_gettext("No unconfirmed requests"),
-                      else: cs_gettext("No tickets found")}
-                  </div>
-                  <div class="text-sm">
-                    <%= cond do %>
-                      <% @status_filter || @assigned_to_filter || @search_query -> %>
-                        {cs_gettext("Try adjusting your filters or search query.")}
-                      <% @view == "unconfirmed" -> %>
-                      <% true -> %>
-                        {cs_gettext("Create your first ticket to get started.")}
-                    <% end %>
-                  </div>
+                <.table_default_cell colspan={6}>
+                  <.empty_state
+                    icon="hero-ticket"
+                    title={
+                      if @view == "unconfirmed",
+                        do: cs_gettext("No unconfirmed requests"),
+                        else: cs_gettext("No tickets found")
+                    }
+                    description={
+                      cond do
+                        @status_filter || @assigned_to_filter || @search_query ->
+                          cs_gettext("Try adjusting your filters or search query.")
+
+                        @view == "unconfirmed" ->
+                          nil
+
+                        true ->
+                          cs_gettext("Create your first ticket to get started.")
+                      end
+                    }
+                    class="py-12"
+                  />
                 </.table_default_cell>
               </.table_default_row>
             <% end %>
@@ -348,25 +339,10 @@
                   <% end %>
                 </.table_default_cell>
                 <.table_default_cell>
-                  <%= case ticket.status do %>
-                    <% "open" -> %>
-                      <span class="badge badge-info whitespace-nowrap">
-                        {cs_pgettext("ticket status", "Open")}
-                      </span>
-                    <% "in_progress" -> %>
-                      <span class="badge badge-warning whitespace-nowrap">
-                        {cs_gettext("In Progress")}
-                      </span>
-                    <% "resolved" -> %>
-                      <span class="badge badge-success whitespace-nowrap">
-                        {cs_gettext("Resolved")}
-                      </span>
-                    <% "closed" -> %>
-                      <span class="badge whitespace-nowrap">{cs_gettext("Closed")}</span>
-                  <% end %>
+                  <.ticket_status_badge status={ticket.status} size={:md} wrap={false} />
                 </.table_default_cell>
                 <.table_default_cell class="text-sm text-base-content/70">
-                  {Calendar.strftime(ticket.inserted_at, "%b %d, %Y")}
+                  {PhoenixKit.Utils.Date.strftime(ticket.inserted_at, "%b %d, %Y")}
                 </.table_default_cell>
                 <.table_default_cell>
                   <div class="flex items-center gap-1">
@@ -443,35 +419,7 @@
             total: @total_count
           )}
         </div>
-        <div class="join">
-          <%= if @page > 1 do %>
-            <button
-              phx-click="change_page"
-              phx-value-page={@page - 1}
-              class="join-item btn btn-outline"
-            >
-              « {gettext("Previous")}
-            </button>
-          <% end %>
-          <%= for page_num <- max(1, @page - 2)..min(@total_pages, @page + 2) do %>
-            <button
-              phx-click="change_page"
-              phx-value-page={page_num}
-              class={"join-item btn #{if page_num == @page, do: "btn-primary", else: "btn-outline"}"}
-            >
-              {page_num}
-            </button>
-          <% end %>
-          <%= if @page < @total_pages do %>
-            <button
-              phx-click="change_page"
-              phx-value-page={@page + 1}
-              class="join-item btn btn-outline"
-            >
-              {gettext("Next")} »
-            </button>
-          <% end %>
-        </div>
+        <.pagination_controls page={@page} total_pages={@total_pages} on_page="change_page" />
       </div>
     <% end %>
   <% end %>

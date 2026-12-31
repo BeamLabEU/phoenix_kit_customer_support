@@ -359,7 +359,8 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
       {:ok, view, html} = live(conn, "/dashboard/customer-support/tickets")
       assert html =~ "25 tickets"
 
-      view |> element("button[phx-value-page='2']") |> render_click()
+      # Core's pager has both a "2" button and "Next" pointing at page 2.
+      view |> element("button[phx-value-page='2']", ~r/^\s*2\s*$/) |> render_click()
       assert_patch(view, "/dashboard/customer-support/tickets?page=2")
       page_2 = render(view)
 

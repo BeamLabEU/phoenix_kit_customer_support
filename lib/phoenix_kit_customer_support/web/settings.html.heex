@@ -14,22 +14,20 @@
           <.icon name="hero-chart-bar" class="w-6 h-6" /> {gettext("Statistics")}
         </h2>
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div class="stat bg-base-200 rounded-lg p-4">
-            <div class="stat-title text-xs">{gettext("Total")}</div>
-            <div class="stat-value text-2xl">{@stats.total}</div>
-          </div>
-          <div class="stat bg-info/20 rounded-lg p-4">
-            <div class="stat-title text-xs">{gettext("Open")}</div>
-            <div class="stat-value text-2xl text-info">{@stats.open}</div>
-          </div>
-          <div class="stat bg-warning/20 rounded-lg p-4">
-            <div class="stat-title text-xs">{gettext("In Progress")}</div>
-            <div class="stat-value text-2xl text-warning">{@stats.in_progress}</div>
-          </div>
-          <div class="stat bg-success/20 rounded-lg p-4">
-            <div class="stat-title text-xs">{gettext("Resolved")}</div>
-            <div class="stat-value text-2xl text-success">{@stats.resolved}</div>
-          </div>
+          <.stat_card variant="plain" title={gettext("Total")} value={@stats.total} />
+          <.stat_card variant="plain" color="info" title={gettext("Open")} value={@stats.open} />
+          <.stat_card
+            variant="plain"
+            color="warning"
+            title={gettext("In Progress")}
+            value={@stats.in_progress}
+          />
+          <.stat_card
+            variant="plain"
+            color="success"
+            title={gettext("Resolved")}
+            value={@stats.resolved}
+          />
         </div>
       </div>
     </div>

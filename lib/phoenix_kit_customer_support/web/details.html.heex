@@ -313,22 +313,7 @@
           <div class="mb-4">
             <span class="text-sm text-base-content/70">{cs_gettext("Current Status")}</span>
             <div class="mt-1">
-              <%= case @ticket.status do %>
-                <% "open" -> %>
-                  <span class="badge badge-info badge-lg h-auto">
-                    {cs_pgettext("ticket status", "Open")}
-                  </span>
-                <% "in_progress" -> %>
-                  <span class="badge badge-warning badge-lg h-auto">
-                    {cs_gettext("In Progress")}
-                  </span>
-                <% "resolved" -> %>
-                  <span class="badge badge-success badge-lg h-auto">
-                    {cs_gettext("Resolved")}
-                  </span>
-                <% "closed" -> %>
-                  <span class="badge badge-lg h-auto">{cs_gettext("Closed")}</span>
-              <% end %>
+              <.ticket_status_badge status={@ticket.status} size={:lg} />
             </div>
           </div>
 

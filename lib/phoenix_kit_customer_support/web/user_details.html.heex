@@ -23,24 +23,13 @@
                 <span>•</span>
                 <span>
                   {cs_gettext("Created %{date}",
-                    date: Calendar.strftime(@ticket.inserted_at, "%B %d, %Y")
+                    date: PhoenixKit.Utils.Date.strftime(@ticket.inserted_at, "%B %d, %Y")
                   )}
                 </span>
               </div>
             </div>
             <div class="flex-shrink-0 ml-4">
-              <%= case @ticket.status do %>
-                <% "open" -> %>
-                  <span class="badge badge-info badge-lg h-auto">{cs_pgettext("ticket status", "Open")}</span>
-                <% "in_progress" -> %>
-                  <span class="badge badge-warning badge-lg h-auto">
-                    {cs_gettext("In Progress")}
-                  </span>
-                <% "resolved" -> %>
-                  <span class="badge badge-success badge-lg h-auto">{cs_gettext("Resolved")}</span>
-                <% "closed" -> %>
-                  <span class="badge badge-lg h-auto">{cs_gettext("Closed")}</span>
-              <% end %>
+              <.ticket_status_badge status={@ticket.status} size={:lg} />
             </div>
           </div>
 
@@ -133,7 +122,7 @@
                         {if comment.user, do: comment.user.email, else: @ticket.guest_name}
                       </span>
                       <span class="text-sm text-base-content/50 ml-2">
-                        {Calendar.strftime(comment.inserted_at, "%b %d, %Y %H:%M")}
+                        {PhoenixKit.Utils.Date.strftime(comment.inserted_at, "%b %d, %Y %H:%M")}
                       </span>
                     </div>
                   </div>
@@ -286,16 +275,7 @@
           <div class="mb-4">
             <span class="text-sm text-base-content/70">{gettext("Status")}</span>
             <div class="mt-1">
-              <%= case @ticket.status do %>
-                <% "open" -> %>
-                  <span class="badge badge-info">{cs_pgettext("ticket status", "Open")}</span>
-                <% "in_progress" -> %>
-                  <span class="badge badge-warning">{cs_gettext("In Progress")}</span>
-                <% "resolved" -> %>
-                  <span class="badge badge-success">{cs_gettext("Resolved")}</span>
-                <% "closed" -> %>
-                  <span class="badge">{cs_gettext("Closed")}</span>
-              <% end %>
+              <.ticket_status_badge status={@ticket.status} size={:md} />
             </div>
           </div>
 
@@ -319,7 +299,7 @@
           <div class="mb-4">
             <span class="text-sm text-base-content/70">{gettext("Created")}</span>
             <div class="mt-1 text-sm">
-              {Calendar.strftime(@ticket.inserted_at, "%B %d, %Y at %H:%M")}
+              {PhoenixKit.Utils.Date.strftime(@ticket.inserted_at, "%B %d, %Y at %H:%M")}
             </div>
           </div>
 

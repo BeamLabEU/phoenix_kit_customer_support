@@ -23,7 +23,7 @@
                 <span>•</span>
                 <span>
                   {cs_gettext("Created %{date}",
-                    date: PhoenixKit.Utils.Date.strftime(@ticket.inserted_at, "%B %d, %Y")
+                    date: PhoenixKit.Utils.Date.for_viewer(@ticket.inserted_at, @current_user, as: :date)
                   )}
                 </span>
               </div>
@@ -122,7 +122,7 @@
                         {if comment.user, do: comment.user.email, else: @ticket.guest_name}
                       </span>
                       <span class="text-sm text-base-content/50 ml-2">
-                        {PhoenixKit.Utils.Date.strftime(comment.inserted_at, "%b %d, %Y %H:%M")}
+                        {PhoenixKit.Utils.Date.for_viewer(comment.inserted_at, @current_user)}
                       </span>
                     </div>
                   </div>
@@ -299,7 +299,7 @@
           <div class="mb-4">
             <span class="text-sm text-base-content/70">{gettext("Created")}</span>
             <div class="mt-1 text-sm">
-              {PhoenixKit.Utils.Date.strftime(@ticket.inserted_at, "%B %d, %Y at %H:%M")}
+              {PhoenixKit.Utils.Date.for_viewer(@ticket.inserted_at, @current_user)}
             </div>
           </div>
 

@@ -12,6 +12,8 @@ defmodule PhoenixKitCustomerSupport.Web.GuestTicket do
   use PhoenixKitWeb, :live_view
   use Gettext, backend: PhoenixKitCustomerSupport.Gettext
 
+  import PhoenixKitCustomerSupport.Web.Components.TicketStatusBadge, only: [status_label: 1]
+
   alias PhoenixKitCustomerSupport.Events
   alias PhoenixKitCustomerSupport.GuestRequests
   alias PhoenixKitCustomerSupport.Paths
@@ -140,12 +142,6 @@ defmodule PhoenixKitCustomerSupport.Web.GuestTicket do
 
   defp author(%{user_uuid: nil}, ticket), do: ticket.guest_name
   defp author(_comment, _ticket), do: gettext("Support team")
-
-  defp status_label("open"), do: pgettext("ticket status", "Open")
-  defp status_label("in_progress"), do: gettext("In Progress")
-  defp status_label("resolved"), do: gettext("Resolved")
-  defp status_label("closed"), do: gettext("Closed")
-  defp status_label(other), do: other
 
   @impl true
   def render(assigns) do

@@ -145,7 +145,7 @@
                 },
                 %{
                   label: gettext("Created"),
-                  value: PhoenixKit.Utils.Date.strftime(ticket.inserted_at, "%b %d, %Y")
+                  value: PhoenixKit.Utils.Date.for_viewer(ticket.inserted_at, @current_user, as: :date)
                 }
               ]
             end
@@ -342,7 +342,7 @@
                   <.ticket_status_badge status={ticket.status} size={:md} wrap={false} />
                 </.table_default_cell>
                 <.table_default_cell class="text-sm text-base-content/70">
-                  {PhoenixKit.Utils.Date.strftime(ticket.inserted_at, "%b %d, %Y")}
+                  {PhoenixKit.Utils.Date.for_viewer(ticket.inserted_at, @current_user, as: :date)}
                 </.table_default_cell>
                 <.table_default_cell>
                   <div class="flex items-center gap-1">
@@ -419,7 +419,12 @@
             total: @total_count
           )}
         </div>
-        <.pagination_controls page={@page} total_pages={@total_pages} on_page="change_page" />
+        <.pagination_controls
+          page={@page}
+          total_pages={@total_pages}
+          on_page="change_page"
+          ends
+        />
       </div>
     <% end %>
   <% end %>

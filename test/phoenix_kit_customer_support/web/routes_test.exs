@@ -47,14 +47,10 @@ defmodule PhoenixKitCustomerSupport.Web.RoutesTest do
     end
   end
 
-  test "the live session carries core's CSP nonces when core has them" do
+  test "the live session carries core's CSP nonces" do
     %{phoenix_live_view: {_, _, _, %{extra: extra}}} = route("/phoenix_kit/support/request")
 
-    if Code.ensure_loaded?(PhoenixKitWeb.CSP) do
-      assert extra[:session] == {PhoenixKitWeb.CSP, :live_session, []}
-    else
-      refute extra[:session]
-    end
+    assert extra[:session] == {PhoenixKitWeb.CSP, :live_session, []}
   end
 
   test "nothing else is routed (no catch-all)" do

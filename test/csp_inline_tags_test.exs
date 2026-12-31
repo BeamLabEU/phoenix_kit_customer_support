@@ -4,8 +4,7 @@ defmodule PhoenixKitCustomerSupport.CSPInlineTagsTest do
   by nonce only (`script-src 'self' 'nonce-…'`). The module renders no inline `<script>` /
   `<style>`, no inline event handler and ships no JavaScript; this test keeps it that way.
 
-  A new inline tag takes the page's nonce through a feature-detecting
-  `PhoenixKitCustomerSupport.Web.CSP` helper, which is added together with its first caller
+  A new inline tag takes the page's nonce from core's `PhoenixKitWeb.CSP.nonce/1`
   (see AGENTS.md, "Content-Security-Policy").
 
   Modelled on core's `test/phoenix_kit_web/csp_inline_tags_test.exs`.
@@ -16,7 +15,7 @@ defmodule PhoenixKitCustomerSupport.CSPInlineTagsTest do
 
   @tag_opening ~r/<(script|style)(?=[\s\/>])(?:[^>"']|"[^"]*"|'[^']*')*>/is
   @attribute ~r/([^\s=<>"'\/]+)(?:\s*=\s*("[^"]*"|'[^']*'|\{[^}]*\}|[^\s>]+))?/
-  @nonce ~r/^\{\s*(?:PhoenixKitCustomerSupport\.Web\.)?CSP\.nonce\([^}]*\)\s*\}$/
+  @nonce ~r/^\{\s*(?:PhoenixKitWeb\.)?CSP\.nonce\([^}]*\)\s*\}$/
 
   # Exempt: a colocated hook (`<script :type={Phoenix.LiveView.ColocatedHook}>`) is taken out
   # of the template by the compiler and is never rendered as an inline tag.
@@ -28,7 +27,7 @@ defmodule PhoenixKitCustomerSupport.CSPInlineTagsTest do
           do: "#{path}:#{number}"
 
     assert offenders == [],
-           "inline tags without a nonce (feature-detect `PhoenixKitWeb.CSP.nonce/1`, " <>
+           "inline tags without a nonce (use `PhoenixKitWeb.CSP.nonce/1`, " <>
              "see AGENTS.md, \"Content-Security-Policy\"):\n" <> Enum.join(offenders, "\n")
   end
 
@@ -57,6 +56,7 @@ defmodule PhoenixKitCustomerSupport.CSPInlineTagsTest do
     refute requires_nonce?(~s[<SCRIPT SRC = "/app.js">])
     refute requires_nonce?(~s[<script :type={Phoenix.LiveView.ColocatedHook}>])
     refute requires_nonce?(~s[<style nonce={CSP.nonce(assigns)}>])
+    refute requires_nonce?(~s[<style nonce={PhoenixKitWeb.CSP.nonce(assigns)}>])
   end
 
   # `nonce={…}` is HEEx. In a plain string it is rendered as written, a literal attribute
@@ -66,7 +66,7 @@ defmodule PhoenixKitCustomerSupport.CSPInlineTagsTest do
       for path <- Path.wildcard("lib/**/*.ex"),
           lines = path |> File.read!() |> code_lines(),
           {line, number} <- lines,
-          line =~ ~r/\bnonce\s*=\s*\{\s*(?:PhoenixKitCustomerSupport\.Web\.)?CSP\.nonce\(/i,
+          line =~ ~r/\bnonce\s*=\s*\{\s*(?:PhoenixKitWeb\.)?CSP\.nonce\(/i,
           not in_heex?(lines, number),
           do: "#{path}:#{number}"
 
@@ -83,21 +83,6 @@ defmodule PhoenixKitCustomerSupport.CSPInlineTagsTest do
       {opener, _} -> opener =~ ~s(~H""")
       nil -> false
     end
-  end
-
-  # Only the helper names core's module: it is newer than the core floor, and a direct call
-  # anywhere else would not compile against the floor.
-  test "PhoenixKitWeb.CSP is called through the feature-detecting helper only" do
-    offenders =
-      for path <- Path.wildcard("lib/**/*.{ex,heex}"),
-          path != "lib/phoenix_kit_customer_support/web/csp.ex",
-          {line, number} <- path |> File.read!() |> code_lines(),
-          not (line =~ ~r/^\s*#/),
-          line =~ ~r/PhoenixKitWeb\.CSP\.[a-z_]+\(/ or
-            line =~ ~r/on_mount\(?\s*PhoenixKitWeb\.CSP\b/,
-          do: "#{path}:#{number}"
-
-    assert offenders == [], Enum.join(offenders, "\n")
   end
 
   @markup_tag ~r/<[a-z.][\w.:\-]*(?=[\s\/>])(?:[^<>"']|"[^"]*"|'[^']*')*>/is

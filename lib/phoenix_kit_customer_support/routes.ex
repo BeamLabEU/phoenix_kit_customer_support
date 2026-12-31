@@ -46,14 +46,8 @@ defmodule PhoenixKitCustomerSupport.Routes do
   # The page's CSP nonces in the LiveView session, as core's own live
   # sessions carry them (`PhoenixKitWeb.CSP.live_session/1`; the views'
   # `on_mount` restores them), so a `<style>` patched in after the socket
-  # connects still gets the nonce. Feature-detected: a core release without
-  # `PhoenixKitWeb.CSP` gets no `session:` and nothing else changes.
-  def csp_session do
-    if Code.ensure_loaded?(PhoenixKitWeb.CSP) and
-         function_exported?(PhoenixKitWeb.CSP, :live_session, 1),
-       do: [session: {PhoenixKitWeb.CSP, :live_session, []}],
-       else: []
-  end
+  # connects still gets the nonce.
+  def csp_session, do: [session: {PhoenixKitWeb.CSP, :live_session, []}]
 
   @doc false
   def public_routes(_url_prefix), do: nil

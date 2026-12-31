@@ -351,7 +351,50 @@ defmodule PhoenixKitCustomerSupport.Web.TicketPagesLiveTest do
     end
   end
 
+  describe "dates" do
+    # 22:30 UTC on the 14th is already the 15th in Tallinn.
+    test "are in the reader's time zone and the site's format", %{conn: conn, me: me} do
+      {:ok, _} = Settings.update_setting("time_zone", "Europe/Tallinn")
+      {:ok, _} = Settings.update_setting("date_format", "d.m.Y")
+      {:ok, _} = Settings.update_setting("time_format", "H:i")
+
+      ticket = ticket_fixture(me)
+
+      {:ok, _comment} =
+        PhoenixKitCustomerSupport.create_comment(ticket.uuid, me.uuid, %{content: "A reply"})
+
+      at = ~U[2026-01-14 22:30:00Z]
+      Repo.update_all(Ticket, set: [inserted_at: at])
+      Repo.update_all(PhoenixKitCustomerSupport.TicketComment, set: [inserted_at: at])
+
+      for path <- ["/admin/customer-support/tickets", "/dashboard/customer-support/tickets"] do
+        {:ok, _view, list} = live(conn, path)
+        assert list =~ "15.01.2026"
+
+        {:ok, _view, details} = live(conn, "#{path}/#{ticket.uuid}")
+        # The ticket's own time and the comment's.
+        assert occurrences(details, "15.01.2026 00:30") >= 2
+        refute details =~ "22:30"
+      end
+    end
+  end
+
   describe "My Tickets" do
+    test "the pager reaches the first and the last page from any page", %{conn: conn, me: me} do
+      {:ok, _} = Settings.update_setting("customer_support_per_page", "1")
+      for _ <- 1..9, do: ticket_fixture(me)
+
+      for path <- ["/admin/customer-support/tickets", "/dashboard/customer-support/tickets"] do
+        {:ok, view, _html} = live(conn, path <> "?page=5")
+
+        for page <- [1, 9] do
+          assert has_element?(view, "button[phx-value-page='#{page}']", "#{page}")
+        end
+
+        assert has_element?(view, "button[phx-value-page='5'][aria-current=page]")
+      end
+    end
+
     test "pages through more tickets than fit on one page", %{conn: conn, me: me} do
       {:ok, _} = Settings.update_setting("customer_support_per_page", "10")
       titles = for n <- 1..25, do: ticket_fixture(me, %{"title" => "Paged no. #{n} end"}).title

@@ -14,11 +14,12 @@ defmodule PhoenixKitCustomerSupport.Web.Components.TicketStatusBadge do
   attr :wrap, :boolean, default: true
   attr :class, :string, default: ""
 
+  @doc "The badge for a ticket's status."
   def ticket_status_badge(assigns) do
     ~H"""
     <.status_badge
       status={@status}
-      label={label(@status)}
+      label={status_label(@status)}
       color={color(@status)}
       size={@size}
       wrap={@wrap}
@@ -27,11 +28,13 @@ defmodule PhoenixKitCustomerSupport.Web.Components.TicketStatusBadge do
     """
   end
 
-  defp label("open"), do: cs_pgettext("ticket status", "Open")
-  defp label("in_progress"), do: cs_gettext("In Progress")
-  defp label("resolved"), do: cs_gettext("Resolved")
-  defp label("closed"), do: cs_gettext("Closed")
-  defp label(other), do: other
+  @doc "A ticket status in the reader's language."
+  @spec status_label(String.t()) :: String.t()
+  def status_label("open"), do: cs_pgettext("ticket status", "Open")
+  def status_label("in_progress"), do: cs_gettext("In Progress")
+  def status_label("resolved"), do: cs_gettext("Resolved")
+  def status_label("closed"), do: cs_gettext("Closed")
+  def status_label(other), do: other
 
   defp color("open"), do: "badge-info"
   defp color("in_progress"), do: "badge-warning"

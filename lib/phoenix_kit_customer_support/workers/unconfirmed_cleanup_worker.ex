@@ -10,10 +10,13 @@ defmodule PhoenixKitCustomerSupport.Workers.UnconfirmedCleanupWorker do
   core's `default` queue.
   """
 
+  # States written out, without `:suspended`: an Oban schema older than version
+  # 14 has no such state, the insert would fail, and cron would lose every job
+  # of that minute with it (`PhoenixKit.ObanSchema`).
   use Oban.Worker,
     queue: :default,
     max_attempts: 3,
-    unique: [period: 3600]
+    unique: [period: 3600, states: [:available, :scheduled, :executing, :retryable, :completed]]
 
   alias PhoenixKitCustomerSupport.UnconfirmedRequests
 

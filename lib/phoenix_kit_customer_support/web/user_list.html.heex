@@ -57,10 +57,14 @@
     <% else %>
       <%= if Enum.empty?(@tickets) do %>
         <.empty_state
+          variant="card"
           icon="hero-ticket"
           title={cs_gettext("No tickets yet")}
-          description={if(@status_filter, do: cs_gettext("No tickets with this status. Try a different filter."), else: cs_gettext("Create your first ticket to get help from our support team."))}
-          class="py-12"
+          description={
+            if @status_filter,
+              do: cs_gettext("No tickets with this status. Try a different filter."),
+              else: cs_gettext("Create your first ticket to get help from our support team.")
+          }
         >
           <.link
             navigate={PhoenixKit.Utils.Routes.path("/dashboard/customer-support/tickets/new")}
@@ -94,7 +98,7 @@
             <div class="flex items-center gap-4 mt-3 text-sm text-base-content/60">
               <span class="flex items-center gap-1">
                 <.icon name="hero-calendar" class="w-4 h-4" />
-                {PhoenixKit.Utils.Date.strftime(ticket.inserted_at, "%b %d, %Y")}
+                {PhoenixKit.Utils.Date.for_viewer(ticket.inserted_at, @current_user, as: :date)}
               </span>
               <span class="flex items-center gap-1">
                 <.icon name="hero-chat-bubble-left" class="w-4 h-4" />
@@ -114,7 +118,12 @@
         <%!-- Pagination --%>
         <%= if @total_pages > 1 do %>
           <div class="flex justify-center py-4">
-            <.pagination_controls page={@page} total_pages={@total_pages} on_page="change_page" />
+            <.pagination_controls
+              page={@page}
+              total_pages={@total_pages}
+              on_page="change_page"
+              ends
+            />
           </div>
         <% end %>
       <% end %>

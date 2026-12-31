@@ -360,12 +360,6 @@ defmodule PhoenixKitCustomerSupport.Web.Details do
   end
 
   # The status as staff read it (the stored key is English and lower-case).
-  defp status_label("open"), do: cs_pgettext("ticket status", "Open")
-  defp status_label("in_progress"), do: cs_gettext("In Progress")
-  defp status_label("resolved"), do: cs_gettext("Resolved")
-  defp status_label("closed"), do: cs_gettext("Closed")
-  defp status_label(other), do: other
-
   defp save_comment(socket, ticket, current_user, content, is_internal) do
     result =
       if is_internal do

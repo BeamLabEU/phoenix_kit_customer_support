@@ -15,7 +15,7 @@
                 <span>•</span>
                 <span>
                   {cs_gettext("Created %{date}",
-                    date: Calendar.strftime(@ticket.inserted_at, "%Y-%m-%d %H:%M")
+                    date: PhoenixKit.Utils.Date.for_viewer(@ticket.inserted_at, @current_user)
                   )}
                 </span>
               </div>
@@ -141,7 +141,7 @@
                             else: "#{@ticket.guest_name} (#{PhoenixKitCustomerSupport.Web.GuestLabels.guest()})"}
                         </span>
                         <span class="text-sm text-base-content/50 ml-2">
-                          {Calendar.strftime(comment.inserted_at, "%Y-%m-%d %H:%M")}
+                          {PhoenixKit.Utils.Date.for_viewer(comment.inserted_at, @current_user)}
                         </span>
                       </div>
                     </div>
@@ -247,7 +247,7 @@
                         <div>
                           <span class="font-medium">{note.user.email}</span>
                           <span class="text-sm text-base-content/50 ml-2">
-                            {Calendar.strftime(note.inserted_at, "%Y-%m-%d %H:%M")}
+                            {PhoenixKit.Utils.Date.for_viewer(note.inserted_at, @current_user)}
                           </span>
                         </div>
                       </div>
@@ -439,7 +439,7 @@
             <div class="mb-4">
               <span class="text-sm text-base-content/70">{cs_gettext("Resolved At")}</span>
               <div class="mt-1 text-sm">
-                {Calendar.strftime(@ticket.resolved_at, "%Y-%m-%d %H:%M")}
+                {PhoenixKit.Utils.Date.for_viewer(@ticket.resolved_at, @current_user)}
               </div>
             </div>
           <% end %>
@@ -448,7 +448,7 @@
             <div class="mb-4">
               <span class="text-sm text-base-content/70">{cs_gettext("Closed At")}</span>
               <div class="mt-1 text-sm">
-                {Calendar.strftime(@ticket.closed_at, "%Y-%m-%d %H:%M")}
+                {PhoenixKit.Utils.Date.for_viewer(@ticket.closed_at, @current_user)}
               </div>
             </div>
           <% end %>
@@ -476,7 +476,7 @@
                       name: (entry.changed_by && entry.changed_by.email) || gettext("System")
                     )}
                     <br />
-                    {Calendar.strftime(entry.inserted_at, "%Y-%m-%d %H:%M")}
+                    {PhoenixKit.Utils.Date.for_viewer(entry.inserted_at, @current_user)}
                   </div>
                   <%= if entry.reason do %>
                     <div class="text-base-content/70 mt-1 italic">"{entry.reason}"</div>

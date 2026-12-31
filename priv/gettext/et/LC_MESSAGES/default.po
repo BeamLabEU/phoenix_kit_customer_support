@@ -59,9 +59,7 @@ msgid "Open"
 msgstr "Avatud"
 
 #: lib/phoenix_kit_customer_support.ex:173
-#: lib/phoenix_kit_customer_support/web/components/ticket_status_badge.ex:31
-#: lib/phoenix_kit_customer_support/web/details.ex:364
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:145
+#: lib/phoenix_kit_customer_support/web/components/ticket_status_badge.ex:34
 #: lib/phoenix_kit_customer_support/web/list.html.heex:50
 #: lib/phoenix_kit_customer_support/web/list.html.heex:180
 #: lib/phoenix_kit_customer_support/web/settings.html.heex:22
@@ -70,9 +68,7 @@ msgstr "Avatud"
 msgid "In Progress"
 msgstr "Töös"
 
-#: lib/phoenix_kit_customer_support/web/components/ticket_status_badge.ex:32
-#: lib/phoenix_kit_customer_support/web/details.ex:365
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:146
+#: lib/phoenix_kit_customer_support/web/components/ticket_status_badge.ex:35
 #: lib/phoenix_kit_customer_support/web/list.html.heex:63
 #: lib/phoenix_kit_customer_support/web/list.html.heex:183
 #: lib/phoenix_kit_customer_support/web/settings.html.heex:28
@@ -134,9 +130,7 @@ msgstr "Luba piletite taasavamine"
 msgid "Allow resolved or closed tickets to be reopened"
 msgstr "Luba lahendatud või suletud piletite taasavamine"
 
-#: lib/phoenix_kit_customer_support/web/components/ticket_status_badge.ex:33
-#: lib/phoenix_kit_customer_support/web/details.ex:366
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:147
+#: lib/phoenix_kit_customer_support/web/components/ticket_status_badge.ex:36
 #: lib/phoenix_kit_customer_support/web/list.html.heex:76
 #: lib/phoenix_kit_customer_support/web/list.html.heex:186
 #: lib/phoenix_kit_customer_support/web/user_list.html.heex:33
@@ -155,7 +149,7 @@ msgstr "Võta ühendust toega"
 msgid "Email me my links"
 msgstr "Saada mulle lingid"
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:170
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:166
 #, elixir-autogen, elixir-format
 msgid "Get a fresh link by email"
 msgstr "Saa e-postiga uus link"
@@ -226,12 +220,12 @@ msgstr "Link kadunud?"
 msgid "New reply to your support request: %{title}"
 msgstr "Uus vastus teie pöördumisele: %{title}"
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:77
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:79
 #, elixir-autogen, elixir-format
 msgid "Please write a reply first."
 msgstr "Palun kirjutage esmalt vastus."
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:213
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:209
 #, elixir-autogen, elixir-format
 msgid "Send reply"
 msgstr "Saada vastus"
@@ -242,7 +236,7 @@ msgid "Send request"
 msgstr "Saada pöördumine"
 
 #: lib/phoenix_kit_customer_support/web/guest_new.ex:157
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:212
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:208
 #, elixir-autogen, elixir-format
 msgid "Sending…"
 msgstr "Saatmine…"
@@ -254,12 +248,12 @@ msgstr "Teema"
 
 #: lib/phoenix_kit_customer_support/web/guest_new.ex:86
 #: lib/phoenix_kit_customer_support/web/guest_new.ex:116
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:163
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:159
 #, elixir-autogen, elixir-format
 msgid "Support requests without an account are not available."
 msgstr "Pöördumised ilma kontota ei ole saadaval."
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:142
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:144
 #, elixir-autogen, elixir-format
 msgid "Support team"
 msgstr "Tugimeeskond"
@@ -281,18 +275,18 @@ msgstr[1] "Link kehtib %{count} päeva. Iga uue vastusega saate uue lingi."
 msgid "There is a new reply to your request. Read it and answer here:"
 msgstr "Teie pöördumisele on uus vastus. Lugege seda ja vastake siin:"
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:165
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:161
 #, elixir-autogen, elixir-format
 msgid "This link has expired."
 msgstr "See link on aegunud."
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:167
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:163
 #, elixir-autogen, elixir-format
 msgid "This link is invalid."
 msgstr "See link ei kehti."
 
 #: lib/phoenix_kit_customer_support/web/guest_new.ex:88
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:218
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:214
 #, elixir-autogen, elixir-format
 msgid "This request is closed and no longer takes replies."
 msgstr "See pöördumine on suletud ega võta enam vastuseid vastu."
@@ -324,7 +318,7 @@ msgstr "Teie e-post"
 msgid "Your name"
 msgstr "Teie nimi"
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:208
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:204
 #, elixir-autogen, elixir-format
 msgid "Your reply"
 msgstr "Teie vastus"
@@ -334,7 +328,7 @@ msgstr "Teie vastus"
 msgid "Your request could not be sent. Please try again later."
 msgstr "Pöördumist ei õnnestunud saata. Palun proovige hiljem uuesti."
 
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:28
+#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:30
 #, elixir-autogen, elixir-format
 msgid "Your support request"
 msgstr "Teie pöördumine"
@@ -426,7 +420,7 @@ msgid "Assign to me"
 msgstr "Määra mulle"
 
 #: lib/phoenix_kit_customer_support/web/list.html.heex:142
-#: lib/phoenix_kit_customer_support/web/user_list.html.heex:107
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:111
 #, elixir-autogen, elixir-format
 msgid "Assigned"
 msgstr "Määratud"
@@ -601,7 +595,7 @@ msgstr "Märgi lahendatuks"
 #: lib/phoenix_kit_customer_support/web/list.html.heex:12
 #: lib/phoenix_kit_customer_support/web/new.ex:39
 #: lib/phoenix_kit_customer_support/web/user_list.html.heex:13
-#: lib/phoenix_kit_customer_support/web/user_list.html.heex:69
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:73
 #: lib/phoenix_kit_customer_support/web/user_new.ex:35
 #, elixir-autogen, elixir-format
 msgid "New Ticket"
@@ -811,7 +805,7 @@ msgstr[1] "%{count} faili lisatud"
 msgid "Attachment removed"
 msgstr "Manus eemaldatud"
 
-#: lib/phoenix_kit_customer_support/web/details.ex:389
+#: lib/phoenix_kit_customer_support/web/details.ex:383
 #: lib/phoenix_kit_customer_support/web/user_details.ex:242
 #, elixir-autogen, elixir-format
 msgid "Comment added"
@@ -833,7 +827,7 @@ msgstr "Kommentaar kustutatud"
 msgid "Comment not found"
 msgstr "Kommentaari ei leitud"
 
-#: lib/phoenix_kit_customer_support/web/details.ex:397
+#: lib/phoenix_kit_customer_support/web/details.ex:391
 #: lib/phoenix_kit_customer_support/web/user_details.ex:256
 #, elixir-autogen, elixir-format
 msgid "Failed to add comment"
@@ -859,7 +853,7 @@ msgstr "Manuse eemaldamine ebaõnnestus"
 msgid "Failed to update status"
 msgstr "Oleku muutmine ebaõnnestus"
 
-#: lib/phoenix_kit_customer_support/web/details.ex:388
+#: lib/phoenix_kit_customer_support/web/details.ex:382
 #, elixir-autogen, elixir-format
 msgid "Internal note added"
 msgstr "Sisemine märkus lisatud"
@@ -948,9 +942,7 @@ msgstr "kinnitatud"
 msgid "confirmed by staff"
 msgstr "kinnitas töötaja"
 
-#: lib/phoenix_kit_customer_support/web/components/ticket_status_badge.ex:30
-#: lib/phoenix_kit_customer_support/web/details.ex:363
-#: lib/phoenix_kit_customer_support/web/guest_ticket.ex:144
+#: lib/phoenix_kit_customer_support/web/components/ticket_status_badge.ex:33
 #, elixir-autogen, elixir-format
 msgctxt "ticket status"
 msgid "Open"
@@ -998,7 +990,7 @@ msgstr "Loo uus pilet"
 msgid "Create Ticket"
 msgstr "Loo pilet"
 
-#: lib/phoenix_kit_customer_support/web/user_list.html.heex:62
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:66
 #, elixir-autogen, elixir-format
 msgid "Create your first ticket to get help from our support team."
 msgstr "Loo esimene pilet, et saada abi meie klienditoelt."
@@ -1074,12 +1066,12 @@ msgstr "Vajad veel abi?"
 msgid "No comments yet."
 msgstr "Kommentaare veel pole."
 
-#: lib/phoenix_kit_customer_support/web/user_list.html.heex:62
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:65
 #, elixir-autogen, elixir-format
 msgid "No tickets with this status. Try a different filter."
 msgstr "Selle olekuga pileteid pole. Proovi teist filtrit."
 
-#: lib/phoenix_kit_customer_support/web/user_list.html.heex:61
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:62
 #, elixir-autogen, elixir-format
 msgid "No tickets yet"
 msgstr "Pileteid veel pole"
@@ -1155,7 +1147,7 @@ msgstr "Üleslaadimisel:"
 msgid "Write your comment here..."
 msgstr "Kirjuta kommentaar siia..."
 
-#: lib/phoenix_kit_customer_support/web/user_list.html.heex:102
+#: lib/phoenix_kit_customer_support/web/user_list.html.heex:106
 #, elixir-autogen, elixir-format
 msgid "comment"
 msgid_plural "comments"

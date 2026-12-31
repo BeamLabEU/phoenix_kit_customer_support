@@ -460,6 +460,14 @@ defmodule PhoenixKitCustomerSupport.UnconfirmedRequestsTest do
     test "is declared as a daily cron in the default queue" do
       assert [{"30 3 * * *", UnconfirmedCleanupWorker}] = PhoenixKitCustomerSupport.oban_crons()
       assert UnconfirmedCleanupWorker.__opts__()[:queue] == :default
+
+      # An Oban schema older than version 14 has no `suspended` state: a unique
+      # check that names it fails the insert, and that minute's cron with it.
+      states = UnconfirmedCleanupWorker.new(%{}).changes.unique.states
+      refute Enum.any?(states, &(to_string(&1) == "suspended"))
+
+      assert Enum.sort(Enum.map(states, &to_string/1)) ==
+               ~w(available completed executing retryable scheduled)
     end
   end
 

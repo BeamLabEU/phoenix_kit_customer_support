@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## 0.8.0 - 2027-01-01
+
+No migration.
+
+### Changed
+
+- **Requires `phoenix_kit >= 3.15.0 and < 4.0.0`** (was `>= 3.14.1`). Update core together with this release (`mix deps.update phoenix_kit`); a host on an older core stays on the previous version.
+- Ticket lists, statuses, statistics and empty states use core's components (#16). Both pagers always offer the first and last page.
+- **Ticket dates are shown in the reader's time zone and the site's format.**
+
+### Fixed
+
+- **`mix phoenix_kit.update` no longer takes an unreadable database for a missing installation.** The migration version is read through core's `ModuleChain`, which raises when it cannot read it. A failed read used to count as "not installed", which could produce a migration whose rollback drops the module's tables. (#16)
+- **The clean-up job is queued on a host whose Oban tables are older than Oban's schema version 14.** The insert named a job state such a schema does not have and was refused. The host's other cron jobs of the same minute were lost with it.
+
 ## 0.7.1 - 2026-12-30
 
 No migration.
